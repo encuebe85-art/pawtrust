@@ -47,7 +47,7 @@ def load_animals(cfg: dict, rng: np.random.Generator, base_dir: Path) -> tuple[p
     """Real Adoption profiles if present, else a stand-in with the same shape (for tests only)."""
     path = base_dir / cfg["paths"]["adoption_csv"]
     if path.exists():
-        cols = ["PetID", "Type", "Name", "Age", "Gender", "Health", "State", "RescuerID", "PhotoAmt"]
+        cols = ["PetID", "Type", "Name", "Age", "Gender", "Health", "State", "RescuerID", "PhotoAmt", "Description"]
         df = pd.read_csv(path, usecols=cols)
         return df, True
     return _standin_animals(rng), False
@@ -79,6 +79,8 @@ def _standin_animals(rng: np.random.Generator, n: int = 14993) -> pd.DataFrame:
         "State": rng.choice(states, size=n, p=p),
         "RescuerID": rescuer,
         "PhotoAmt": np.where(rng.random(n) < 341 / n, 0, rng.integers(1, 8, size=n)),
+        "Description": np.where(rng.random(n) < 0.05, "",
+                                [f"Rescued pet number {i}, friendly and healthy, looking for a home." for i in range(n)]),
     })
 
 
@@ -147,10 +149,19 @@ def assign_fraud(sim: Sim, n: int) -> np.ndarray:
     types = [t for t, v in f["types"].items() if v["enabled"] and v["weight"] > 0]
     w = np.array([f["types"][t]["weight"] for t in types], dtype=float)
     w /= w.sum()
-    is_fraud = sim.rng.random(n) < f["base_rate"]
+    n_fraud = int(round(n * f["base_rate"]))          # exact count, as in v0
+    idx = sim.rng.choice(n, size=n_fraud, replace=False)
     out = np.array([""] * n, dtype=object)
-    out[is_fraud] = sim.rng.choice(types, size=is_fraud.sum(), p=w)
+    out[idx] = sim.rng.choice(types, size=n_fraud, p=w)
     return out
+
+
+def pick_treatment(treatments: pd.DataFrame, severity: str, species: str, rng: np.random.Generator) -> pd.Series:
+    """Weighted pick within the severity, never a cat-only treatment for a dog or the reverse."""
+    opts = treatments[(treatments["severity"] == severity)
+                      & (treatments["species"].isna() | (treatments["species"] == species))]
+    w = opts["weight"].to_numpy(dtype=float)
+    return opts.iloc[rng.choice(len(opts), p=w / w.sum())]
 
 
 def direct_to_clinic_share(cfg: dict, goal: float) -> float:
@@ -173,6 +184,8 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
 
     cc, dc, cl, fr = cfg["cases"], cfg["donations"], cfg["closing"], cfg["fraud"]
     treatments = pd.DataFrame(cfg["treatments"])
+    if "species" not in treatments:
+        treatments["species"] = None
     span_days = (sim.end - sim.start).days
     resc_by_id = rescuers.set_index("rescuer_id")
     new_rescuers: list[dict] = []
@@ -208,7 +221,9 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         # Clinic, treatment, cost
         state_clinics = clinics[clinics["state"] == state]
         clinic = state_clinics.iloc[rng.integers(len(state_clinics))]
-        tr = treatments[treatments["severity"] == a["severity"]].sample(1, random_state=rng.integers(1 << 31)).iloc[0]
+        species = "dog" if a["Type"] == 1 else "cat"
+        tr = pick_treatment(treatments, a["severity"], species, rng)
+        desc = a["Description"] if isinstance(a["Description"], str) else ""
         cost = float(rng.uniform(*tr["range_rm"]) * clinic["price_index"])
         cost = round(cost, 2)
         if ftype == "inflated_goal":
@@ -250,7 +265,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         el = {
             "el_photo": has_photo,
             "el_identity_match": p(0.97, 0.70 if ftype == "recycled_photo" else 0.85),
-            "el_testimony": p(0.95, 0.90),
+            "el_testimony": len(desc.strip()) >= cc.get("testimony_min_chars", 30),
             "el_vet_diagnosis": p(0.92, diag_fraud),
             "el_treatment_quote": p(0.90, 0.70),
             "el_safe_destination": dest in ("clinic", "rescuer_verified_account"),
@@ -300,8 +315,13 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         proofs = ["after_photos", "outcome_evidence", "clinic_invoice", "payment_proof"]
         noisy = (not is_fraud) and rng.random() < noise_share
         if is_fraud:
-            miss = fr["closing_docs_missing_share"][ftype]
-            present = {d: bool(rng.random() >= miss) for d in proofs}
+            # As in v0: some frauds still close with all four proofs, which keeps detection hard
+            if rng.random() < fr["close_prob"][ftype]:
+                present = {d: True for d in proofs}
+            else:
+                present = {d: bool(rng.random() < fr["partial_proof_share"]) for d in proofs}
+                if all(present.values()):
+                    present[proofs[int(rng.integers(4))]] = False
         else:
             present = {d: True for d in proofs}
             if noisy and rng.random() < 0.5:
@@ -332,13 +352,14 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         case_rows.append({
             "case_id": case_id, "created_ts": created, "campaign_end_ts": camp_end,
             "rescuer_id": rescuer_id, "rescuer_type": r_type, "rescuer_verified": verified,
-            "pet_id": a["PetID"], "species": "dog" if a["Type"] == 1 else "cat", "pet_name": a["Name"],
+            "pet_id": a["PetID"], "species": species, "pet_name": a["Name"] if isinstance(a["Name"], str) else "",
             "age_months": int(a["Age"]), "state": state, "state_name": STATE_NAMES.get(state, str(state)),
             "is_real_injury_anchor": bool(a["is_real_injury_anchor"]), "severity": a["severity"],
-            "treatment": tr["name"], "clinic_id": clinic["clinic_id"], "clinic_price_index": clinic["price_index"],
+            "treatment": tr["name"], "treatment_low_rm": tr["range_rm"][0], "treatment_high_rm": tr["range_rm"][1],
+            "clinic_id": clinic["clinic_id"], "clinic_price_index": clinic["price_index"],
             "true_cost_rm": cost, "goal_rm": goal, "raised_rm": raised,
             "payout_initial": dest, "payout_changed": payout_changed, "payout_change_day": payout_change_day,
-            "photo_id": photo_id, **el,
+            "photo_id": photo_id, "testimony_text": desc, **el,
             "commitment_days": commitment, "n_followups": n_followups,
             "closed": closed, "closed_ts": close_ts if closed else pd.NaT,
             "surplus_rm": surplus, "surplus_to_general_fund": surplus_to_general_fund,
@@ -400,7 +421,37 @@ def write_outputs(tables: dict[str, pd.DataFrame], cfg: dict, out_dir: Path) -> 
         "label_columns": LABEL_COLUMNS + ["label_is_bot (donations)"],
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+    (out_dir / "summary.txt").write_text(summary_es(tables, cfg, manifest), encoding="utf-8")
     return manifest
+
+
+def summary_es(tables: dict[str, pd.DataFrame], cfg: dict, manifest: dict) -> str:
+    """Readable summary in Spanish (from v0)."""
+    c, d, r = tables["cases"], tables["donations"], tables["rescuers"]
+    legit, fraud = c[~c["label_is_fraud"]], c[c["label_is_fraud"]]
+    used = r[r["rescuer_id"].isin(c["rescuer_id"])]
+    real_d = d[~d["label_is_bot"]]
+    start = pd.Timestamp(cfg["period"]["start"])
+    end = start + pd.DateOffset(months=cfg["period"]["months"])
+    lines = [
+        "PawTrust - resumen de la simulacion",
+        f"Semilla: {cfg['seed']}  |  configuracion: {manifest['config_sha256_12']}  |  datos reales de Adoption: {'si' if manifest['used_real_adoption_data'] else 'NO (sustituto)'}",
+        f"Periodo: {start.date()} a {end.date()}", "",
+        f"Rescatistas con casos: {len(used):,} (refugios: {(used['rescuer_type'] == 'shelter').sum():,}; cuentas nuevas de fraude: {int(used['is_new_fraud_account'].sum()):,})",
+        f"Clinicas: {len(tables['clinics']):,}",
+        f"Casos: {len(c):,}  (lesiones reales: {int(c['is_real_injury_anchor'].sum()):,})",
+        f"Fraudes: {len(fraud):,} ({len(fraud) / len(c):.1%})",
+        fraud["label_fraud_type"].value_counts().to_string(), "",
+        f"Donaciones reales: {len(real_d):,}  |  total RM {real_d['amount_rm'].sum():,.0f}  |  mediana RM {real_d['amount_rm'].median():.0f}",
+        f"Donaciones de bots: {int(d['label_is_bot'].sum()):,} en {d.loc[d['label_is_bot'], 'case_id'].nunique():,} casos",
+        f"Pago directo a clinica: {(c['payout_initial'] == 'clinic').mean():.1%}", "",
+        "Casos cerrados con los 4 comprobantes:",
+        f"  legitimos: {legit['closed'].mean():.1%}",
+        f"  fraudulentos: {fraud['closed'].mean():.1%}", "",
+        "Meta mediana por tratamiento (RM):",
+        c.groupby("treatment")["goal_rm"].median().round(0).to_string(),
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def main() -> None:

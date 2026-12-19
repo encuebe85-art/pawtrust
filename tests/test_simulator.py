@@ -34,8 +34,8 @@ def test_four_fraud_types_present(tables):
     assert types == {"recycled_photo", "inflated_goal", "account_change", "no_closing_docs"}
 
 
-def test_fraud_rate_near_config(tables):
-    assert 0.03 < tables["cases"]["label_is_fraud"].mean() < 0.10
+def test_fraud_count_is_exact(tables):
+    assert tables["cases"]["label_is_fraud"].sum() == round(600 * 0.06)
 
 
 def test_history_has_no_look_ahead(tables):
@@ -72,3 +72,26 @@ def test_bots_labelled_separately(tables):
     d = tables["donations"]
     assert d["label_is_bot"].any()
     assert (d.loc[d["label_is_bot"], "amount_rm"] <= 2).all()
+
+
+def test_treatment_matches_species(tables):
+    c = tables["cases"]
+    assert not ((c["treatment"] == "cat_spay_neuter") & (c["species"] == "dog")).any()
+    assert not ((c["treatment"] == "dog_spay_neuter") & (c["species"] == "cat")).any()
+
+
+def test_cost_within_treatment_range_after_price_index(tables):
+    c = tables["cases"]
+    assert (c["true_cost_rm"] >= c["treatment_low_rm"] * c["clinic_price_index"] - 0.01).all()
+    assert (c["true_cost_rm"] <= c["treatment_high_rm"] * c["clinic_price_index"] + 0.01).all()
+
+
+def test_some_frauds_still_close(tables):
+    c = tables["cases"]
+    closable = c[c["label_is_fraud"] & (c["label_fraud_type"] != "no_closing_docs")]
+    assert 0.15 < closable["closed"].mean() < 0.55
+
+
+def test_testimony_flag_follows_real_text(tables):
+    c = tables["cases"]
+    assert (c["el_testimony"] == (c["testimony_text"].fillna("").str.strip().str.len() >= 30)).all()
