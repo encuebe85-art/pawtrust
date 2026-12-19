@@ -1,0 +1,433 @@
+"""PawTrust medical-case campaign simulator (minimal version, week 1).
+
+Generates 18 months of activity on top of real animals from the Kaggle
+"PetFinder.my Adoption Prediction" data: rescuers, clinics, medical cases,
+donations and closing documents, with legitimate and fraudulent cases labelled.
+
+Everything medical and financial is simulated. Every assumption lives in
+config/config.yaml. The same seed and config always give the same output.
+
+Usage:
+    python -m pawtrust.sim.simulate --config config/config.yaml
+    python -m pawtrust.sim.simulate --fraud-rate 0.02 --out data/sim_rate02
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+# State codes used in the Adoption data (StateLabels.csv)
+STATE_NAMES = {
+    41336: "Johor", 41325: "Kedah", 41367: "Kelantan", 41401: "Kuala Lumpur",
+    41415: "Labuan", 41324: "Melaka", 41332: "Negeri Sembilan", 41335: "Pahang",
+    41330: "Perak", 41380: "Perlis", 41327: "Pulau Pinang", 41345: "Sabah",
+    41342: "Sarawak", 41326: "Selangor", 41361: "Terengganu",
+}
+
+LABEL_COLUMNS = ["label_is_fraud", "label_fraud_type", "label_photo_origin", "label_rescuer_is_new_fraud_account"]
+
+
+@dataclass
+class Sim:
+    cfg: dict
+    rng: np.random.Generator
+    start: pd.Timestamp
+    end: pd.Timestamp
+
+
+# ---------------------------------------------------------------- animals
+def load_animals(cfg: dict, rng: np.random.Generator, base_dir: Path) -> tuple[pd.DataFrame, bool]:
+    """Real Adoption profiles if present, else a stand-in with the same shape (for tests only)."""
+    path = base_dir / cfg["paths"]["adoption_csv"]
+    if path.exists():
+        cols = ["PetID", "Type", "Name", "Age", "Gender", "Health", "State", "RescuerID", "PhotoAmt"]
+        df = pd.read_csv(path, usecols=cols)
+        return df, True
+    return _standin_animals(rng), False
+
+
+def _standin_animals(rng: np.random.Generator, n: int = 14993) -> pd.DataFrame:
+    """Synthetic stand-in matching the measured shape of Adoption (16 Dec 2026 exploration).
+
+    Used only when the Kaggle file is absent, so the code and tests run anywhere.
+    """
+    states = np.array([41326, 41401, 41327, 41336, 41330, 41332, 41324, 41335, 41345, 41361, 41325, 41342, 41367, 41380, 41415])
+    p = np.array([0.58, 0.26, 0.06, 0.03, 0.02, 0.015, 0.01, 0.006, 0.005, 0.004, 0.004, 0.003, 0.002, 0.0005, 0.0005])
+    p = p / p.sum()
+    # Rescuer sizes: heavy tail, ~2/3 with one profile
+    sizes, total = [], 0
+    while total < n:
+        s = 1 if rng.random() < 0.676 else int(min(459, rng.pareto(1.1) * 2 + 2))
+        sizes.append(s)
+        total += s
+    rescuer = np.repeat([f"R{i:05d}" for i in range(len(sizes))], sizes)[:n]
+    health = rng.choice([1, 2, 3], size=n, p=[1 - 515 / n, 481 / n, 34 / n])
+    return pd.DataFrame({
+        "PetID": [f"P{i:06d}" for i in range(n)],
+        "Type": rng.choice([1, 2], size=n, p=[0.54, 0.46]),
+        "Name": [f"Pet{i}" for i in range(n)],
+        "Age": rng.integers(1, 60, size=n),
+        "Gender": rng.choice([1, 2, 3], size=n),
+        "Health": health,
+        "State": rng.choice(states, size=n, p=p),
+        "RescuerID": rescuer,
+        "PhotoAmt": np.where(rng.random(n) < 341 / n, 0, rng.integers(1, 8, size=n)),
+    })
+
+
+# ---------------------------------------------------------------- rescuers and clinics
+def build_rescuers(sim: Sim, animals: pd.DataFrame) -> pd.DataFrame:
+    c = sim.cfg["rescuers"]
+    g = animals.groupby("RescuerID").agg(n_profiles=("PetID", "size"), state=("State", lambda s: s.mode().iat[0])).reset_index()
+    g = g.rename(columns={"RescuerID": "rescuer_id"})
+    g["rescuer_type"] = np.where(g["n_profiles"] >= c["shelter_min_profiles"], "shelter", "individual")
+    rng = sim.rng
+    verified_p = g["rescuer_type"].map(c["verified_share"]).to_numpy()
+    g["verified"] = rng.random(len(g)) < verified_p
+    lo = g["rescuer_type"].map(lambda t: c["account_age_months"][t][0]).to_numpy()
+    hi = g["rescuer_type"].map(lambda t: c["account_age_months"][t][1]).to_numpy()
+    months = rng.integers(lo, hi + 1)
+    g["account_created"] = [sim.start - pd.DateOffset(months=int(m)) for m in months]
+    g["is_new_fraud_account"] = False
+    return g
+
+
+def new_fraud_rescuer(sim: Sim, idx: int, state: int, created: pd.Timestamp) -> dict:
+    days_before = int(sim.rng.integers(0, 90))
+    return {
+        "rescuer_id": f"NEW{idx:05d}", "n_profiles": 0, "state": state, "rescuer_type": "individual",
+        "verified": bool(sim.rng.random() < 0.15),
+        "account_created": created - pd.Timedelta(days=days_before), "is_new_fraud_account": True,
+    }
+
+
+def build_clinics(sim: Sim, case_states: pd.Series) -> pd.DataFrame:
+    c = sim.cfg["clinics"]
+    rows, k = [], 0
+    counts = case_states.value_counts()
+    for state, n_cases in counts.items():
+        n_clinics = c["per_state_base"] + int(n_cases // 100)
+        for _ in range(n_clinics):
+            pi = float(np.clip(sim.rng.lognormal(0, c["price_index_sigma"]), *c["price_index_clip"]))
+            rows.append({"clinic_id": f"C{k:04d}", "clinic_name": f"Klinik Veterinar {k:04d}",
+                         "state": int(state), "price_index": round(pi, 3)})
+            k += 1
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- cases
+def pick_case_animals(sim: Sim, animals: pd.DataFrame) -> pd.DataFrame:
+    n = sim.cfg["cases"]["n_cases"]
+    injured = animals[animals["Health"].isin([2, 3])]
+    healthy = animals[~animals["Health"].isin([2, 3])]
+    if len(injured) >= n:
+        chosen = injured.sample(n, random_state=sim.rng.integers(1 << 31))
+    else:
+        extra = healthy.sample(n - len(injured), random_state=sim.rng.integers(1 << 31))
+        chosen = pd.concat([injured, extra])
+    chosen = chosen.sample(frac=1, random_state=sim.rng.integers(1 << 31)).reset_index(drop=True)
+    sev_share = sim.cfg["cases"]["simulated_condition_severe_share"]
+    severity = np.where(chosen["Health"] == 3, "severe",
+                np.where(chosen["Health"] == 2, "minor",
+                np.where(sim.rng.random(len(chosen)) < sev_share, "severe", "minor")))
+    chosen["severity"] = severity
+    chosen["is_real_injury_anchor"] = chosen["Health"].isin([2, 3])
+    return chosen
+
+
+def assign_fraud(sim: Sim, n: int) -> np.ndarray:
+    f = sim.cfg["fraud"]
+    types = [t for t, v in f["types"].items() if v["enabled"] and v["weight"] > 0]
+    w = np.array([f["types"][t]["weight"] for t in types], dtype=float)
+    w /= w.sum()
+    is_fraud = sim.rng.random(n) < f["base_rate"]
+    out = np.array([""] * n, dtype=object)
+    out[is_fraud] = sim.rng.choice(types, size=is_fraud.sum(), p=w)
+    return out
+
+
+def direct_to_clinic_share(cfg: dict, goal: float) -> float:
+    for tier in cfg["payment"]["direct_to_clinic_by_goal"]:
+        if tier["max_goal_rm"] is None or goal < tier["max_goal_rm"]:
+            return tier["share"]
+    return cfg["payment"]["direct_to_clinic_by_goal"][-1]["share"]
+
+
+def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
+    rng = np.random.default_rng(cfg["seed"])
+    start = pd.Timestamp(cfg["period"]["start"])
+    sim = Sim(cfg, rng, start, start + pd.DateOffset(months=cfg["period"]["months"]))
+
+    animals, real = load_animals(cfg, rng, base_dir)
+    rescuers = build_rescuers(sim, animals)
+    case_animals = pick_case_animals(sim, animals)
+    clinics = build_clinics(sim, case_animals["State"])
+    fraud_type = assign_fraud(sim, len(case_animals))
+
+    cc, dc, cl, fr = cfg["cases"], cfg["donations"], cfg["closing"], cfg["fraud"]
+    treatments = pd.DataFrame(cfg["treatments"])
+    span_days = (sim.end - sim.start).days
+    resc_by_id = rescuers.set_index("rescuer_id")
+    new_rescuers: list[dict] = []
+    noise_share = rng.uniform(*cl["honest_noise_share"])
+
+    case_rows, donation_rows, doc_rows = [], [], []
+    photo_owner: list[tuple[str, str, pd.Timestamp]] = []   # (photo_id, rescuer_id, created)
+    device_counter = dc["n_devices_pool"]
+
+    order = rng.permutation(len(case_animals))   # which animal gets the pos-th creation date
+    created_days = np.sort(rng.integers(0, span_days - 60, size=len(case_animals)))
+
+    for pos, i in enumerate(order):
+        a = case_animals.iloc[i]
+        ftype = fraud_type[i]
+        is_fraud = ftype != ""
+        case_id = f"K{pos:05d}"
+        created = sim.start + pd.Timedelta(days=int(created_days[pos]), hours=int(rng.integers(7, 23)))
+        duration = int(rng.integers(cc["campaign_days"][0], cc["campaign_days"][1] + 1))
+        camp_end = created + pd.Timedelta(days=duration)
+        state = int(a["State"])
+
+        # Rescuer: most fraud comes from fresh accounts, some from existing ones
+        if is_fraud and rng.random() < fr.get("new_account_share", 0.6):
+            r = new_fraud_rescuer(sim, len(new_rescuers), state, created)
+            new_rescuers.append(r)
+            rescuer_id, verified, r_type, new_acct = r["rescuer_id"], r["verified"], "individual", True
+        else:
+            rescuer_id = a["RescuerID"]
+            rr = resc_by_id.loc[rescuer_id]
+            verified, r_type, new_acct = bool(rr["verified"]), rr["rescuer_type"], False
+
+        # Clinic, treatment, cost
+        state_clinics = clinics[clinics["state"] == state]
+        clinic = state_clinics.iloc[rng.integers(len(state_clinics))]
+        tr = treatments[treatments["severity"] == a["severity"]].sample(1, random_state=rng.integers(1 << 31)).iloc[0]
+        cost = float(rng.uniform(*tr["range_rm"]) * clinic["price_index"])
+        cost = round(cost, 2)
+        if ftype == "inflated_goal":
+            goal = cost * rng.uniform(*fr["types"]["inflated_goal"]["goal_multiplier"])
+        else:
+            goal = cost * (1 + rng.uniform(*cc["honest_margin"]))
+        goal = float(max(cc["goal_rounding_rm"], round(goal / cc["goal_rounding_rm"]) * cc["goal_rounding_rm"]))
+
+        # Payment destination at creation
+        if is_fraud and ftype != "account_change" and rng.random() < fr["personal_account_share"]:
+            dest = "personal_account_new"
+        elif rng.random() < direct_to_clinic_share(cfg, goal):
+            dest = "clinic"
+        else:
+            dest = "rescuer_verified_account" if verified else "personal_account_unverified"
+        payout_changed, payout_change_day = False, None
+        if ftype == "account_change":
+            payout_changed = True
+            payout_change_day = int(rng.integers(2, max(3, duration - 2)))
+
+        # Photo: own new photo, or a photo reused from another rescuer's earlier case
+        photo_origin = "own"
+        photo_id = f"PH{pos:05d}"
+        if ftype == "recycled_photo":
+            others = [p for p in photo_owner if p[1] != rescuer_id and p[2] < created]
+            if others and rng.random() < 0.7:
+                photo_id = others[rng.integers(len(others))][0]
+                photo_origin = "other_case"
+            else:
+                photo_id = f"EXT{pos:05d}"
+                photo_origin = "external_altered"   # Pawpularity photo altered; matched in week 3
+        photo_owner.append((photo_id, rescuer_id, created))
+        has_photo = bool(a["PhotoAmt"] > 0) or is_fraud
+
+        # Case file elements available at creation
+        def p(legit: float, fraud: float) -> bool:
+            return bool(rng.random() < (fraud if is_fraud else legit))
+        diag_fraud = {"recycled_photo": 0.60, "inflated_goal": 0.80, "account_change": 0.85, "no_closing_docs": 0.50}.get(ftype, 0.9)
+        el = {
+            "el_photo": has_photo,
+            "el_identity_match": p(0.97, 0.70 if ftype == "recycled_photo" else 0.85),
+            "el_testimony": p(0.95, 0.90),
+            "el_vet_diagnosis": p(0.92, diag_fraud),
+            "el_treatment_quote": p(0.90, 0.70),
+            "el_safe_destination": dest in ("clinic", "rescuer_verified_account"),
+        }
+
+        # Donations
+        funded = rng.uniform(*(dc["funded_share_fraud"] if is_fraud else dc["funded_share_legit"]))
+        target = goal * funded
+        raised, k = 0.0, 0
+        mu = np.log(dc["median_rm"])
+        while raised < target and k < 2000:
+            amt = float(np.clip(round(rng.lognormal(mu, dc["sigma_log"]), 0), 5, 5000))
+            t = min(rng.exponential(dc["decay_days"]), duration - 0.01)
+            ts = created + pd.Timedelta(days=float(t))
+            device_counter_choice = int(rng.integers(dc["n_devices_pool"]))
+            to_dest = dest
+            if payout_changed and t >= payout_change_day:
+                to_dest = "personal_account_new"
+            donation_rows.append({
+                "donation_id": f"D{len(donation_rows):07d}", "case_id": case_id, "ts": ts,
+                "amount_rm": amt, "device_id": f"DV{device_counter_choice:06d}",
+                "network_id": f"N{int(rng.integers(dc['n_devices_pool'] // 4)):05d}",
+                "paid_to": to_dest, "status": "approved", "label_is_bot": False,
+            })
+            raised += amt
+            k += 1
+        raised = round(raised, 2)
+
+        # Card-testing bursts, independent of case fraud
+        if rng.random() < dc["bot_attack_case_share"]:
+            burst_start = created + pd.Timedelta(days=float(rng.uniform(0, duration)))
+            devices = [f"BOT{device_counter + j:06d}" for j in range(int(rng.integers(dc["bot_devices"][0], dc["bot_devices"][1] + 1)))]
+            device_counter += len(devices)
+            net = f"NB{int(rng.integers(1000)):04d}"
+            for _ in range(int(rng.integers(*dc["bot_burst_size"]))):
+                donation_rows.append({
+                    "donation_id": f"D{len(donation_rows):07d}", "case_id": case_id,
+                    "ts": burst_start + pd.Timedelta(seconds=float(rng.uniform(0, 3600))),
+                    "amount_rm": float(rng.integers(dc["bot_amount_rm"][0], dc["bot_amount_rm"][1] + 1)),
+                    "device_id": devices[int(rng.integers(len(devices)))], "network_id": net,
+                    "paid_to": dest, "status": "declined" if rng.random() < dc["bot_decline_rate"] else "approved",
+                    "label_is_bot": True,
+                })
+
+        # Closing: four proofs, follow-ups, final invoice
+        commitment = int(rng.integers(cl["commitment_days"][0], cl["commitment_days"][1] + 1))
+        proofs = ["after_photos", "outcome_evidence", "clinic_invoice", "payment_proof"]
+        noisy = (not is_fraud) and rng.random() < noise_share
+        if is_fraud:
+            miss = fr["closing_docs_missing_share"][ftype]
+            present = {d: bool(rng.random() >= miss) for d in proofs}
+        else:
+            present = {d: True for d in proofs}
+            if noisy and rng.random() < 0.5:
+                present[proofs[int(rng.integers(4))]] = False
+        delay = rng.exponential(cl["close_delay_days_mean"])
+        if noisy and all(present.values()):
+            delay = commitment + rng.uniform(3, 30)        # closes late
+        close_ts = camp_end + pd.Timedelta(days=float(delay))
+        closed = all(present.values())
+        invoice_amount = round(cost, 2)
+        n_followups = 0 if ftype == "no_closing_docs" else int(rng.poisson(0.8 if is_fraud else 2.5))
+        name_on_invoice_match = not (ftype == "recycled_photo" and rng.random() < 0.5)
+        for d in proofs:
+            if present[d]:
+                doc_rows.append({
+                    "case_id": case_id, "doc_type": d,
+                    "doc_ts": close_ts - pd.Timedelta(days=float(rng.uniform(0, 3))),
+                    "amount_rm": invoice_amount if d in ("clinic_invoice", "payment_proof") else None,
+                    "clinic_id": clinic["clinic_id"] if d in ("clinic_invoice", "payment_proof", "outcome_evidence") else None,
+                    "patient_name_matches": name_on_invoice_match if d == "clinic_invoice" else None,
+                })
+        surplus = round(raised - invoice_amount, 2) if present["clinic_invoice"] else None
+        # Surplus declared to the general fund: most honest rescuers do, few fraudsters do.
+        # Probabilistic on purpose, so this column is a signal and not a copy of the label.
+        declare_p = fr.get("surplus_declared_share", {"legit": 0.9, "fraud": 0.1})["fraud" if is_fraud else "legit"]
+        surplus_to_general_fund = surplus is not None and surplus > 0 and bool(rng.random() < declare_p)
+
+        case_rows.append({
+            "case_id": case_id, "created_ts": created, "campaign_end_ts": camp_end,
+            "rescuer_id": rescuer_id, "rescuer_type": r_type, "rescuer_verified": verified,
+            "pet_id": a["PetID"], "species": "dog" if a["Type"] == 1 else "cat", "pet_name": a["Name"],
+            "age_months": int(a["Age"]), "state": state, "state_name": STATE_NAMES.get(state, str(state)),
+            "is_real_injury_anchor": bool(a["is_real_injury_anchor"]), "severity": a["severity"],
+            "treatment": tr["name"], "clinic_id": clinic["clinic_id"], "clinic_price_index": clinic["price_index"],
+            "true_cost_rm": cost, "goal_rm": goal, "raised_rm": raised,
+            "payout_initial": dest, "payout_changed": payout_changed, "payout_change_day": payout_change_day,
+            "photo_id": photo_id, **el,
+            "commitment_days": commitment, "n_followups": n_followups,
+            "closed": closed, "closed_ts": close_ts if closed else pd.NaT,
+            "surplus_rm": surplus, "surplus_to_general_fund": surplus_to_general_fund,
+            "label_is_fraud": is_fraud, "label_fraud_type": ftype or "none",
+            "label_photo_origin": photo_origin, "label_rescuer_is_new_fraud_account": new_acct,
+        })
+
+    cases = pd.DataFrame(case_rows)
+    cases = add_rescuer_history_as_of(cases)
+    if new_rescuers:
+        rescuers = pd.concat([rescuers, pd.DataFrame(new_rescuers)], ignore_index=True)
+    rescuers["state_name"] = rescuers["state"].map(STATE_NAMES)
+
+    return {
+        "rescuers": rescuers, "clinics": clinics, "cases": cases,
+        "donations": pd.DataFrame(donation_rows), "closing_docs": pd.DataFrame(doc_rows),
+        "_meta": pd.DataFrame([{"used_real_adoption_data": real, "honest_noise_share": noise_share}]),
+    }
+
+
+def add_rescuer_history_as_of(cases: pd.DataFrame) -> pd.DataFrame:
+    """Prior cases and prior closed cases of the same rescuer, known at each case's creation.
+
+    Only cases closed before the new case was created count as closed: no look-ahead.
+    """
+    cases = cases.sort_values("created_ts").reset_index(drop=True)
+    prior_n, prior_closed = [], []
+    for rid, grp in cases.groupby("rescuer_id", sort=False):
+        created = grp["created_ts"].to_numpy()
+        closed_ts = grp["closed_ts"].to_numpy()
+        for j in range(len(grp)):
+            before = created[:j]
+            prior_n.append((grp.index[j], len(before)))
+            cts = closed_ts[:j]
+            prior_closed.append((grp.index[j], int(np.sum(~pd.isna(cts) & (cts < created[j])))))
+    cases.loc[[i for i, _ in prior_n], "rescuer_prior_cases"] = [v for _, v in prior_n]
+    cases.loc[[i for i, _ in prior_closed], "rescuer_prior_closed"] = [v for _, v in prior_closed]
+    cases[["rescuer_prior_cases", "rescuer_prior_closed"]] = cases[["rescuer_prior_cases", "rescuer_prior_closed"]].astype(int)
+    cases["el_rescuer_history"] = cases["rescuer_prior_closed"] > 0
+    return cases
+
+
+# ---------------------------------------------------------------- output
+def write_outputs(tables: dict[str, pd.DataFrame], cfg: dict, out_dir: Path) -> dict:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, df in tables.items():
+        if not name.startswith("_"):
+            df.to_csv(out_dir / f"{name}.csv", index=False)
+    cases = tables["cases"]
+    cfg_hash = hashlib.sha256(yaml.safe_dump(cfg, sort_keys=True).encode()).hexdigest()[:12]
+    manifest = {
+        "seed": cfg["seed"], "config_sha256_12": cfg_hash,
+        "used_real_adoption_data": bool(tables["_meta"]["used_real_adoption_data"].iat[0]),
+        "honest_noise_share": round(float(tables["_meta"]["honest_noise_share"].iat[0]), 4),
+        "rows": {k: int(len(v)) for k, v in tables.items() if not k.startswith("_")},
+        "fraud_rate": round(float(cases["label_is_fraud"].mean()), 4),
+        "fraud_types": cases["label_fraud_type"].value_counts().to_dict(),
+        "real_injury_anchors": int(cases["is_real_injury_anchor"].sum()),
+        "label_columns": LABEL_COLUMNS + ["label_is_bot (donations)"],
+    }
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+    return manifest
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="PawTrust medical-case simulator")
+    ap.add_argument("--config", default="config/config.yaml")
+    ap.add_argument("--out", default=None, help="output folder (default: paths.output_dir)")
+    ap.add_argument("--fraud-rate", type=float, default=None, help="override fraud.base_rate")
+    ap.add_argument("--n-cases", type=int, default=None)
+    ap.add_argument("--seed", type=int, default=None)
+    args = ap.parse_args()
+
+    cfg_path = Path(args.config)
+    cfg = yaml.safe_load(cfg_path.read_text())
+    if args.fraud_rate is not None:
+        cfg["fraud"]["base_rate"] = args.fraud_rate
+    if args.n_cases is not None:
+        cfg["cases"]["n_cases"] = args.n_cases
+    if args.seed is not None:
+        cfg["seed"] = args.seed
+    base_dir = cfg_path.resolve().parent.parent
+    tables = simulate(cfg, base_dir)
+    out = Path(args.out) if args.out else base_dir / cfg["paths"]["output_dir"]
+    manifest = write_outputs(tables, cfg, out)
+    if not manifest["used_real_adoption_data"]:
+        print("WARNING: Adoption train.csv not found; used a synthetic stand-in. Run scripts/download_data.sh.")
+    print(json.dumps(manifest, indent=2, default=str))
+
+
+if __name__ == "__main__":
+    main()

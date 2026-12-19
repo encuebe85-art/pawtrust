@@ -1,0 +1,6 @@
+numpy==2.5.3
+pandas==3.0.5
+PyYAML==6.0.3
+pytest==9.1.1
+kaggle  # recent version, needed for API tokens (KGAT_)
+six

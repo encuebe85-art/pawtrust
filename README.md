@@ -1,0 +1,52 @@
+# PawTrust
+
+Verifiable trust for animal-rescue fundraising. A submission to the Kaggle
+hackathon **PetFinder.my – AI Fur Good**.
+
+PawTrust scores each medical-case campaign, checks its photos and its budget,
+and reconciles donations against the clinic's invoice. It never holds money:
+donations go straight to the treating clinic whenever one is identified.
+
+## Status: week 1 – minimal simulator
+
+`src/pawtrust/sim/simulate.py` generates 18 months of medical-case campaigns on
+top of real animals from the Adoption Prediction data, with four fraud types:
+recycled photo, inflated goal, mid-campaign account change, and no closing
+documents. Card-testing bots are labelled separately, per donation.
+
+## Reproduce
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+./scripts/download_data.sh            # needs ~/.kaggle/access_token (Kaggle API token)
+PYTHONPATH=src python -m pawtrust.sim.simulate --config config/config.yaml
+PYTHONPATH=src python -m pawtrust.sim.simulate --fraud-rate 0.02 --out data/sim_rate02
+PYTHONPATH=src python -m pytest -q
+```
+
+Output goes to `data/sim/`: `rescuers.csv`, `clinics.csv`, `cases.csv`,
+`donations.csv`, `closing_docs.csv` and `manifest.json` (seed, config hash,
+row counts, fraud mix). Without the Kaggle file the simulator falls back to a
+synthetic stand-in with the same shape and prints a warning.
+
+## Data rules
+
+- Kaggle competition data is downloaded by script and never committed
+  (`data/` is in `.gitignore`).
+- No data is read from the live PetFinder.my site.
+- Every assumption is in `config/config.yaml`, with its source or the word
+  "assumption".
+
+## Columns that must not become features
+
+`label_*` columns are the ground truth. Columns known only after a campaign ends
+(`closed`, `closed_ts`, `n_followups`, `surplus_*`, and everything in
+`closing_docs.csv`) may be used only with an as-of date: a model scoring a case
+on day *t* sees only what existed on day *t*. `rescuer_prior_cases` and
+`rescuer_prior_closed` are already computed as of each case's creation.
+
+## License
+
+Code: MIT. Writeup: CC BY 4.0. © 2026 Enrique Cuevas Beltrán
+(cuevasauditorai.studio).

@@ -1,0 +1,9 @@
+# Kaggle competition data may not be redistributed (rule B.4)
+data/
+reports/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+kaggle.json
+access_token

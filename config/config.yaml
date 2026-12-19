@@ -1,0 +1,95 @@
+# PawTrust - medical-case campaign simulator, minimal version (week 1)
+#
+# Every assumption carries a `source`: a public reference, a figure measured on the
+# Kaggle "PetFinder.my Adoption Prediction" data, or the word "assumption".
+# Change a value here, never in the code. A fixed seed makes every run reproducible.
+
+seed: 20261218
+
+period:
+  start: "2025-07-01"
+  months: 18                      # source: assumption (18 months of activity)
+
+cases:
+  n_cases: 3000                   # source: assumption (enough for ~180 frauds at 6%)
+  injured_anchor_all: true        # use every real injured animal (Health 2 or 3) as an anchor case
+  simulated_condition_severe_share: 0.30   # healthy animals given a simulated condition: share that is severe; source: assumption
+  campaign_days: [14, 45]         # campaign length, uniform; source: assumption
+  honest_margin: [0.00, 0.15]     # goal = cost x (1 + margin); source: assumption
+  goal_rounding_rm: 10
+
+rescuers:
+  shelter_min_profiles: 10        # 10+ profiles in Adoption = shelter, else individual; source: assumption
+  verified_share:
+    individual: 0.55              # source: assumption
+    shelter: 0.95                 # source: assumption
+  account_age_months:
+    individual: [1, 60]           # source: assumption
+    shelter: [12, 120]            # source: assumption
+
+clinics:
+  per_state_base: 3               # clinics per state, plus extra in proportion to cases; source: assumption
+  price_index_sigma: 0.25         # lognormal around 1.0, clipped to [0.6, 1.8]; source: assumption, Malaysia has no vet fee control
+  price_index_clip: [0.6, 1.8]
+
+# Treatment catalogue in RM, before the clinic price index.
+treatments:
+  - {name: "minor_wound_care",     severity: minor,  range_rm: [100, 400],  source: "assumption; consultation RM35-80, malaysia4u.com/tools/pet-costs"}
+  - {name: "cat_spay_neuter",      severity: minor,  range_rm: [80, 800],   source: "malaysia4u.com/tools/pet-costs"}
+  - {name: "dog_spay_neuter",      severity: minor,  range_rm: [150, 1500], source: "malaysia4u.com/tools/pet-costs"}
+  - {name: "diagnostics_blood_xray", severity: minor, range_rm: [300, 750], source: "malaysia4u.com/vet-guide"}
+  - {name: "soft_tissue_surgery",  severity: severe, range_rm: [300, 1500], source: "assumption"}
+  - {name: "infectious_disease_5_7d", severity: severe, range_rm: [800, 2500], source: "assumption; boarding RM80-100/night, Malay Mail 2024"}
+  - {name: "amputation_3_5d",      severity: severe, range_rm: [1500, 3000], source: "The Star, June 2026"}
+  - {name: "fracture_plate_screws", severity: severe, range_rm: [2500, 6000], source: "assumption anchored on kitten Apong RM4,346, The Rakyat Post 2026"}
+
+payment:
+  # Share of cases paid directly to the clinic, by goal (validated with Enrique, 16 Dec 2026)
+  direct_to_clinic_by_goal:
+    - {max_goal_rm: 500,   share: 0.60}
+    - {max_goal_rm: 2000,  share: 0.70}
+    - {max_goal_rm: null,  share: 0.90}
+
+donations:
+  median_rm: 30                   # source: assumption (conservative)
+  sigma_log: 0.9                  # lognormal spread; source: assumption
+  decay_days: 5                   # donations arrive front-loaded, exponential decay; source: assumption
+  funded_share_legit: [0.55, 1.10]   # raised / goal for legitimate cases, uniform; source: assumption
+  funded_share_fraud: [0.25, 0.80]   # source: assumption
+  n_devices_pool: 40000
+  bot_attack_case_share: 0.03     # share of cases hit by card testing, independent of fraud; source: assumption
+  bot_burst_size: [30, 150]
+  bot_amount_rm: [1, 2]
+  bot_devices: [1, 3]
+  bot_decline_rate: 0.85
+
+closing:
+  commitment_days: [14, 30]       # days after campaign end promised in the rescuer statement
+  close_delay_days_mean: 10       # legitimate cases close this many days after campaign end on average
+  honest_noise_share: [0.10, 0.15]   # legit cases that close late or miss one proof; source: assumption
+
+fraud:
+  base_rate: 0.06                 # no public rate exists; also report 0.02 and 0.10; source: assumption
+  sensitivity_rates: [0.02, 0.10]
+  # Minimal version: four types. The other two stay off until week 2.
+  types:
+    recycled_photo:   {enabled: true,  weight: 0.25}
+    inflated_goal:    {enabled: true,  weight: 0.30, goal_multiplier: [2.0, 4.0]}
+    account_change:   {enabled: true,  weight: 0.20}
+    no_closing_docs:  {enabled: true,  weight: 0.25}
+    ngo_impersonation: {enabled: false, weight: 0.0}
+    sophisticated:    {enabled: false, weight: 0.0}
+  personal_account_share: 0.85    # fraud cases that route money to a personal account; source: assumption
+  new_account_share: 0.60         # fraud cases run from a fresh account (rest from existing rescuers); source: assumption
+  surplus_declared_share:         # cases with surplus that declare it to the general fund; source: assumption
+    legit: 0.90
+    fraud: 0.10
+  closing_docs_missing_share:     # chance each closing proof is missing, by fraud type
+    recycled_photo: 0.50
+    inflated_goal: 0.40
+    account_change: 0.70
+    no_closing_docs: 1.00
+
+paths:
+  adoption_csv: "data/raw/petfinder-adoption-prediction/train/train.csv"
+  output_dir: "data/sim"
