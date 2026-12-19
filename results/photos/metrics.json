@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "n_gallery": 3000,
+    "n_sources": 1000,
+    "n_positives": 9000,
+    "n_outside": 1000,
+    "seed": 20261219,
+    "source": "data/raw/petfinder-pawpularity-score/train",
+    "seconds": 168.5329647064209
+  },
+  "results": {
+    "phash": {
+      "threshold": 12.0,
+      "recall_all": 0.598,
+      "recall_by_alteration": {
+        "crop_80": 0.007,
+        "crop_60": 0.0,
+        "mirror": 1.0,
+        "color_filter": 1.0,
+        "jpeg_low": 1.0,
+        "downscale": 1.0,
+        "text_overlay": 0.767,
+        "rotate_small": 0.605,
+        "combo": 0.002
+      },
+      "false_alarm_rate_test": 0.003,
+      "duplicates_in_gallery": [
+        [
+          "67e97de8ec7ddcda59a58b027263cdcc.jpg",
+          "5ef7ba98fc97917aec56ded5d5c2b099.jpg",
+          0
+        ],
+        [
+          "2b737750362ef6b31068c4a4194909ed.jpg",
+          "41c85c2c974cc15ca77f5ababb652f84.jpg",
+          2
+        ]
+      ]
+    },
+    "embed": {
+      "threshold": 0.9165,
+      "recall_all": 0.757,
+      "recall_by_alteration": {
+        "crop_80": 0.841,
+        "crop_60": 0.066,
+        "mirror": 1.0,
+        "color_filter": 1.0,
+        "jpeg_low": 0.956,
+        "downscale": 0.802,
+        "text_overlay": 0.992,
+        "rotate_small": 1.0,
+        "combo": 0.153
+      },
+      "false_alarm_rate_test": 0.002
+    },
+    "either": {
+      "recall_all": 0.784,
+      "recall_by_alteration": {
+        "crop_80": 0.841,
+        "crop_60": 0.066,
+        "mirror": 1.0,
+        "color_filter": 1.0,
+        "jpeg_low": 1.0,
+        "downscale": 1.0,
+        "text_overlay": 0.995,
+        "rotate_small": 1.0,
+        "combo": 0.155
+      },
+      "false_alarm_rate_test": 0.005
+    }
+  }
+}

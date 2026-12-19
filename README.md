@@ -7,7 +7,7 @@ PawTrust scores each medical-case campaign, checks its photos and its budget,
 and reconciles donations against the clinic's invoice. It never holds money:
 donations go straight to the treating clinic whenever one is identified.
 
-## Status: week 2 – six fraud types
+## Status: week 3 – photo detector
 
 `src/pawtrust/sim/simulate.py` generates 18 months of medical-case campaigns on
 top of real animals from the Adoption Prediction data, with four fraud types:
@@ -24,6 +24,22 @@ what is known by then (`src/pawtrust/features.py`). Validation: 5-fold CV
 grouped by rescuer, plus a temporal holdout (train on the first 12 months, test
 on the last 6). Metrics: PR-AUC and the share of fraud caught when a moderator
 reviews only the riskiest 5% of cases. Results go to `results/baseline/`.
+
+## Week 3 – recycled-photo detector
+
+`src/pawtrust/photos/` tests two ways to recognise a reused photo on the real
+Pawpularity photos: a perceptual hash (pHash, cheap, runs in the browser) and a
+visual embedding (MobileNetV3-Small pretrained on ImageNet). Each gallery photo
+is altered nine ways (crops, mirror, colour filter, heavy JPEG, downscale, text,
+rotation and a combination); the threshold is set so that at most 1% of new
+photos are flagged, and that rate is measured on a separate half. It also lists
+near-identical photos already repeated inside Pawpularity.
+
+```bash
+PYTHONPATH=src python -m pawtrust.photos.evaluate --method phash
+pip install -r requirements-photos.txt          # once, for the embedding
+PYTHONPATH=src python -m pawtrust.photos.evaluate --method both
+```
 
 ## Reproduce
 

@@ -1,0 +1,5 @@
+# Only for the visual-embedding part of the photo detector (MobileNetV3-Small).
+# CPU-only build of PyTorch: no graphics card needed, much smaller download.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
