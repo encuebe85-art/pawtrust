@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PawTrust · Help Mochi walk again (static mockup)</title>
+<style>
+  :root {
+    --ink: #1f2a2e; --muted: #5d6b70; --line: #e3e8e6; --bg: #f6f8f7; --card: #ffffff;
+    --teal: #0f766e; --teal-soft: #e6f4f2; --amber: #b45309; --amber-soft: #fdf3e4;
+    --red: #b42318; --red-soft: #fdecea; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--ink); background: var(--bg); line-height: 1.5; font-size: 15px; }
+  a { color: var(--teal); }
+  .demo-bar { background: #1f2a2e; color: #fff; text-align: center; font-size: 13px; padding: 7px 12px; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); }
+  .nav { max-width: 1120px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: -0.01em; }
+  .brand small { font-weight: 500; color: var(--muted); font-size: 13px; }
+  .nav-links { display: flex; gap: 22px; font-size: 14px; color: var(--muted); }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  .crumb { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .stack > * + * { margin-top: 22px; }
+  h2 { font-size: 18px; margin: 0 0 14px; letter-spacing: -0.01em; }
+  .photo { border-radius: var(--radius); overflow: hidden; background: #dfe9e6; aspect-ratio: 16 / 9; position: relative; }
+  .photo svg { width: 100%; height: 100%; display: block; }
+  .photo-tag { position: absolute; left: 12px; bottom: 12px; background: rgba(255,255,255,0.94); border-radius: 999px;
+               padding: 5px 12px; font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); display: inline-block; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .fact { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .fact b { display: block; font-size: 15px; }
+  .fact span { color: var(--muted); font-size: 12.5px; }
+
+  /* Trust score */
+  .score-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .ring { --p: 86; width: 78px; height: 78px; border-radius: 50%; flex: none;
+          background: conic-gradient(var(--teal) calc(var(--p) * 1%), #e3ece9 0);
+          display: grid; place-items: center; }
+  .ring div { width: 62px; height: 62px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+              font-weight: 700; font-size: 22px; }
+  .score-label { font-weight: 700; color: var(--teal); }
+  .score-note { color: var(--muted); font-size: 13px; }
+  .reasons { list-style: none; padding: 0; margin: 0; }
+  .reasons li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .reasons li:first-child { border-top: 0; }
+  .ok { color: var(--teal); font-weight: 700; }
+  .wait { color: var(--amber); font-weight: 700; }
+  .how { margin-top: 12px; font-size: 12.5px; color: var(--muted); background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+
+  /* Donate */
+  .raised { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .raised small { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .bar { height: 10px; background: #e3ece9; border-radius: 999px; overflow: hidden; margin: 10px 0 8px; }
+  .bar span { display: block; height: 100%; width: 70%; background: var(--teal); border-radius: 999px; }
+  .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }
+  .amounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 10px; }
+  .amounts button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 9px 0; font: inherit; font-weight: 600; cursor: default; }
+  .amounts button.sel { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+  .tip { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); margin: 6px 0 14px; }
+  .cta { width: 100%; border: 0; border-radius: 12px; background: var(--teal); color: #fff; font: inherit; font-weight: 700;
+         font-size: 16px; padding: 14px; cursor: default; }
+  .dest { margin-top: 12px; font-size: 13px; background: var(--teal-soft); border-radius: 10px; padding: 10px 12px; }
+  .match { margin-top: 12px; font-size: 13px; border: 1px dashed #9ccfc8; border-radius: 10px; padding: 10px 12px; }
+
+  /* Case file */
+  .files { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .file { display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+  .file small { display: block; color: var(--muted); font-size: 12.5px; }
+  .completeness { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 14px; }
+  .pill { white-space: nowrap; background: var(--teal-soft); color: var(--teal); border-radius: 999px; padding: 3px 10px; font-weight: 600; font-size: 13px; }
+
+  /* Ledger */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .tag { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; }
+  .t-ok { background: var(--teal-soft); color: var(--teal); }
+  .t-wait { background: var(--amber-soft); color: var(--amber); }
+  .recon { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+  .recon div { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .recon b { display: block; font-size: 16px; }
+  .recon span { color: var(--muted); font-size: 12.5px; }
+  .ledger-note { margin-top: 12px; font-size: 13px; color: var(--muted); }
+
+  /* Story + updates */
+  .story p { margin: 0 0 10px; }
+  .statement { border-left: 3px solid var(--teal); padding: 2px 0 2px 14px; color: var(--muted); font-size: 14px; }
+  .timeline { list-style: none; margin: 0; padding: 0; }
+  .timeline li { position: relative; padding: 0 0 16px 22px; font-size: 14px; }
+  .timeline li::before { content: ""; position: absolute; left: 4px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--teal); }
+  .timeline li::after { content: ""; position: absolute; left: 8px; top: 18px; bottom: 0; width: 1px; background: var(--line); }
+  .timeline li:last-child::after { display: none; }
+  .timeline time { color: var(--muted); font-size: 12.5px; display: block; }
+  .report { margin-top: 6px; font-size: 13px; }
+  footer { max-width: 1120px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 900px) {
+    /* Phone: photo, then donate and trust score, then the case file */
+    .grid { display: flex; flex-direction: column; gap: 22px; }
+    .left { display: contents; }
+    .left > * + * { margin-top: 0; }
+    .photo { order: 1; } .facts { order: 2; margin-top: 0; } .side { order: 3; } .left > section { order: 4; }
+    h1 { font-size: 26px; }
+    .facts, .recon { grid-template-columns: 1fr 1fr; }
+    .files { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="demo-bar">Static mockup for the PetFinder.my AI Fur Good hackathon · every name, photo, clinic and figure is synthetic</div>
+
+<header>
+  <div class="nav">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="16" fill="#0f766e"/>
+        <ellipse cx="16" cy="20" rx="6" ry="5" fill="#fff"/>
+        <circle cx="9.5" cy="13" r="2.4" fill="#fff"/><circle cx="13.5" cy="9.5" r="2.4" fill="#fff"/>
+        <circle cx="18.5" cy="9.5" r="2.4" fill="#fff"/><circle cx="22.5" cy="13" r="2.4" fill="#fff"/>
+      </svg>
+      PawTrust <small>verified animal-rescue fundraising</small>
+    </div>
+    <nav class="nav-links"><span>Campaigns</span><span>How trust scores work</span><span>For clinics</span><span>For sponsors</span></nav>
+  </div>
+</header>
+
+<main>
+  <div class="crumb">Medical cases · Selangor · Case PT-2026-0412</div>
+  <h1>Help Mochi walk again</h1>
+  <p class="sub">Fractured hind leg after a road accident · surgery with plate and screws at Klinik Veterinar Damai, Shah Alam</p>
+
+  <div class="grid">
+    <!-- LEFT COLUMN -->
+    <div class="stack left">
+      <div class="photo">
+        <svg viewBox="0 0 640 360" role="img" aria-label="Illustration of a ginger cat with a bandaged hind leg">
+          <rect width="640" height="360" fill="#dfe9e6"/>
+          <ellipse cx="320" cy="300" rx="190" ry="20" fill="#c9d8d4"/>
+          <path d="M210 290 C200 220 240 170 320 168 C410 166 450 220 440 290 Z" fill="#e8a25c"/>
+          <path d="M250 205 C275 195 290 230 270 250" stroke="#cf8640" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M350 200 C380 192 395 225 372 248" stroke="#cf8640" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M440 270 C500 262 520 220 500 190" stroke="#e8a25c" stroke-width="16" fill="none" stroke-linecap="round"/>
+          <rect x="392" y="250" width="44" height="46" rx="10" fill="#ffffff"/>
+          <path d="M396 262 H432 M396 274 H432 M396 286 H432" stroke="#cfdad7" stroke-width="3"/>
+          <circle cx="245" cy="150" r="62" fill="#e8a25c"/>
+          <path d="M196 112 L190 62 L232 96 Z" fill="#e8a25c"/><path d="M276 96 L304 58 L300 110 Z" fill="#e8a25c"/>
+          <path d="M202 104 L199 78 L222 97 Z" fill="#f4c9a0"/><path d="M282 98 L296 78 L294 104 Z" fill="#f4c9a0"/>
+          <ellipse cx="225" cy="150" rx="7" ry="9" fill="#2b2b2b"/><ellipse cx="267" cy="150" rx="7" ry="9" fill="#2b2b2b"/>
+          <path d="M240 170 L250 170 L245 177 Z" fill="#c2655a"/>
+          <path d="M245 177 C240 185 232 185 228 181 M245 177 C250 185 258 185 262 181" stroke="#7a4a2c" stroke-width="2.5" fill="none"/>
+          <path d="M205 172 H170 M205 180 H172 M285 172 H320 M285 180 H318" stroke="#7a4a2c" stroke-width="2"/>
+        </svg>
+        <div class="photo-tag"><span class="dot"></span>Original photo · no match in other campaigns or on the web</div>
+      </div>
+
+      <div class="facts">
+        <div class="fact"><b>Cat · 2 years</b><span>Female, ginger</span></div>
+        <div class="fact"><b>Fracture surgery</b><span>Plate and screws</span></div>
+        <div class="fact"><b>Klinik Veterinar Damai</b><span>Verified clinic</span></div>
+        <div class="fact"><b>Found 3 Dec 2026</b><span>Seksyen 13, Shah Alam</span></div>
+      </div>
+
+      <section class="card">
+        <h2>Case file</h2>
+        <div class="completeness"><span class="pill">7 of 8 complete</span>The final invoice is uploaded when the case closes.</div>
+        <div class="files">
+          <div class="file"><span class="ok">✓</span><div>Photos of Mochi<small>3 photos · taken 3–4 Dec 2026</small></div></div>
+          <div class="file"><span class="ok">✓</span><div>Identity matches clinic records<small>Name, species and marks agree</small></div></div>
+          <div class="file"><span class="ok">✓</span><div>Rescuer statement<small>Signed 4 Dec 2026</small></div></div>
+          <div class="file"><span class="ok">✓</span><div>Vet diagnosis<small>Dr. Aina Rahman · 4 Dec 2026</small></div></div>
+          <div class="file"><span class="ok">✓</span><div>Treatment quote<small>RM 4,050 · valid 30 days</small></div></div>
+          <div class="file"><span class="ok">✓</span><div>Donations go to the clinic<small>Account fixed for this campaign</small></div></div>
+          <div class="file"><span class="ok">✓</span><div>Rescuer track record<small>9 of 10 past cases closed with proof</small></div></div>
+          <div class="file"><span class="wait">…</span><div>Final invoice and closing<small>Due within 21 days after surgery</small></div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Where the money goes</h2>
+        <table>
+          <thead><tr><th>Date</th><th>Item</th><th class="num">Amount</th><th>Proof</th></tr></thead>
+          <tbody>
+            <tr><td>4 Dec</td><td>Consultation and X-rays</td><td class="num">RM 380</td><td><span class="tag t-ok">Receipt matched</span></td></tr>
+            <tr><td>6 Dec</td><td>Surgery deposit to clinic</td><td class="num">RM 1,500</td><td><span class="tag t-ok">Paid to clinic</span></td></tr>
+            <tr><td>9 Dec</td><td>Surgery balance and implants</td><td class="num">RM 1,970</td><td><span class="tag t-wait">Pending invoice</span></td></tr>
+            <tr><td>—</td><td>Hospital stay, 2 nights (estimate)</td><td class="num">RM 200</td><td><span class="tag t-wait">Pending invoice</span></td></tr>
+          </tbody>
+        </table>
+        <div class="recon">
+          <div><b>RM 2,940</b><span>Raised so far</span></div>
+          <div><b>RM 1,880</b><span>Spent with proof</span></div>
+          <div><b>RM 4,050</b><span>Clinic quote</span></div>
+          <div><b>RM 0</b><span>Surplus to date</span></div>
+        </div>
+        <p class="ledger-note">Any amount raised above the final invoice goes to the PawTrust general medical fund and is shown here. Receipts are read in your browser; amounts and dates are matched against what was raised.</p>
+      </section>
+
+      <section class="card story">
+        <h2>Mochi's story</h2>
+        <p>Mochi was found under a parked car in Seksyen 13 after being hit by a motorcycle. She could not put weight on her left hind leg. X-rays at Klinik Veterinar Damai showed a femur fracture that needs a plate and screws.</p>
+        <p class="statement">“I found her on 3 December at about 7 p.m. and took her to the clinic the next morning. I will upload photos after surgery, the clinic's invoice and the payment proof within 21 days.”<br>— Rescuer statement, signed 4 Dec 2026</p>
+      </section>
+
+      <section class="card">
+        <h2>Updates</h2>
+        <ul class="timeline">
+          <li><time>10 Dec 2026</time>Surgery done. Mochi is eating and resting; the vet expects her home in two days.</li>
+          <li><time>6 Dec 2026</time>Deposit of RM 1,500 paid directly to the clinic from donations.</li>
+          <li><time>4 Dec 2026</time>Campaign created. Diagnosis, X-rays and quote uploaded.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <aside class="stack side">
+      <section class="card">
+        <div class="raised">RM 2,940 <small>of RM 4,200 goal</small></div>
+        <div class="bar"><span></span></div>
+        <div class="meta"><span>96 donors</span><span>12 days left</span></div>
+
+        <div class="amounts">
+          <button>RM 20</button><button class="sel">RM 50</button><button>RM 100</button><button>Other</button>
+        </div>
+        <label class="tip"><input type="checkbox" checked disabled> Add 3% (RM 1.50) to keep PawTrust running. Optional.</label>
+        <button class="cta" disabled>Donate RM 50</button>
+        <div class="dest"><b>Paid directly to Klinik Veterinar Damai.</b> PawTrust never holds your money.</div>
+        <div class="match"><b>Matched by a sponsor.</b> GreenLeaf Foods doubles donations on campaigns scored 80 or higher, up to RM 600 for this case. Matched so far: RM 600.</div>
+      </section>
+
+      <section class="card">
+        <div class="score-head">
+          <div class="ring" style="--p:86"><div>86</div></div>
+          <div>
+            <div class="score-label">High trust</div>
+            <div class="score-note">Trust score out of 100 · updated 10 Dec 2026</div>
+          </div>
+        </div>
+        <ul class="reasons">
+          <li><span class="ok">✓</span><span>Donations go straight to a verified clinic</span></li>
+          <li><span class="ok">✓</span><span>Rescuer account verified 14 months ago</span></li>
+          <li><span class="ok">✓</span><span>9 of 10 past cases closed with full proof</span></li>
+          <li><span class="ok">✓</span><span>Goal is within the usual range for this surgery at this clinic (RM 2,900 – 5,100)</span></li>
+          <li><span class="ok">✓</span><span>Photos are original</span></li>
+          <li><span class="wait">…</span><span>Final invoice not yet uploaded (due by 31 Dec)</span></li>
+        </ul>
+        <div class="how">The score comes from the case file, the rescuer's history and the donation pattern. A low score never removes a campaign by itself: a person reviews it first and can ask the rescuer for more proof.</div>
+      </section>
+
+      <section class="card">
+        <h2>Rescuer</h2>
+        <p style="margin:0 0 6px"><b>Nur Farhana</b> · individual rescuer, Shah Alam</p>
+        <p style="margin:0;color:var(--muted);font-size:14px">10 medical cases since Oct 2025 · 9 closed with proof · 1 open (this one)</p>
+        <p class="report"><a href="#">Report a concern about this campaign</a></p>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<footer>PawTrust · open-source (MIT) · demo with synthetic data · not affiliated with PetFinder.my</footer>
+</body>
+</html>
