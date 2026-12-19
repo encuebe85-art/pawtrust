@@ -76,12 +76,15 @@ fraud:
   sensitivity_rates: [0.02, 0.10]
   # Minimal version: four types. The other two stay off until week 2.
   types:
-    recycled_photo:   {enabled: true,  weight: 0.25}
-    inflated_goal:    {enabled: true,  weight: 0.30, goal_multiplier: [2.0, 4.0]}
-    account_change:   {enabled: true,  weight: 0.20}
-    no_closing_docs:  {enabled: true,  weight: 0.25}
-    ngo_impersonation: {enabled: false, weight: 0.0}
-    sophisticated:    {enabled: false, weight: 0.0}
+    recycled_photo:   {enabled: true, weight: 0.20}
+    inflated_goal:    {enabled: true, weight: 0.25, goal_multiplier: [2.0, 4.0]}
+    account_change:   {enabled: true, weight: 0.15}
+    no_closing_docs:  {enabled: true, weight: 0.20}
+    # A new account whose name copies a large shelter (Paws, Second Chance and HOPE Johor were impersonated in 2024)
+    ngo_impersonation: {enabled: true, weight: 0.10}
+    # An existing, verified rescuer whose case looks legitimate in every way but one signal
+    sophisticated:    {enabled: true, weight: 0.10, goal_multiplier: [1.3, 1.6],
+                       single_signal: [inflated_goal, recycled_photo, personal_account, no_closing]}
   personal_account_share: 0.85    # fraud cases that route money to a personal account; source: assumption
   new_account_share: 0.60         # fraud cases run from a fresh account (rest from existing rescuers); source: assumption
   surplus_declared_share:         # cases with surplus that declare it to the general fund; source: assumption
@@ -92,6 +95,8 @@ fraud:
     inflated_goal: 0.35
     account_change: 0.35
     no_closing_docs: 0.0
+    ngo_impersonation: 0.15
+    sophisticated: 0.85           # closes like an honest case unless its one signal is no_closing
   partial_proof_share: 0.30       # if a fraud case does not close, chance each proof is uploaded anyway; source: assumption
 
 paths:

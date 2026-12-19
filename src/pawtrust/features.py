@@ -9,6 +9,7 @@ from anything dated after the as-of point.
 """
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,7 @@ NUMERIC = [
     "account_age_days", "rescuer_prior_cases", "rescuer_prior_closed", "rescuer_prior_open",
     "photo_seen_other_rescuer", "case_file_completeness",
     "payout_changed_by_asof", "donations_asof", "raised_share_asof", "age_months",
+    "name_lookalike_shelter",
 ]
 BOOLEAN = ELEMENTS + ["rescuer_verified", "rescuer_new_account_90d"]
 CATEGORICAL = ["payout_initial", "rescuer_type", "severity", "species"]
@@ -50,6 +52,9 @@ def build_features(tables: dict[str, pd.DataFrame], asof_days: int = 7) -> pd.Da
     c["account_age_days"] = (c["created_ts"] - c["rescuer_id"].map(r["account_created"])).dt.days.clip(lower=0)
     c["rescuer_new_account_90d"] = c["account_age_days"] < 90
     c["rescuer_prior_open"] = c["rescuer_prior_cases"] - c["rescuer_prior_closed"]
+
+    # How closely the rescuer's name copies an established shelter's name (0 to 1)
+    c["name_lookalike_shelter"] = c["rescuer_id"].map(name_lookalike(r.reset_index()))
 
     # Same photo already used in an earlier case by a different rescuer
     c = c.sort_values("created_ts").reset_index(drop=True)
@@ -82,6 +87,26 @@ def build_features(tables: dict[str, pd.DataFrame], asof_days: int = 7) -> pd.Da
     return c[keep]
 
 
+def name_lookalike(rescuers: pd.DataFrame) -> pd.Series:
+    """Highest name similarity to an established shelter other than the rescuer itself.
+
+    Established = a shelter account that existed before the period, the kind impersonators copy.
+    """
+    shelters = rescuers[(rescuers["rescuer_type"] == "shelter") & ~rescuers.get("is_new_fraud_account", False)]
+    pool = list(zip(shelters["rescuer_id"], shelters["display_name"].str.lower()))
+    out = {}
+    for rid, name in zip(rescuers["rescuer_id"], rescuers["display_name"].fillna("").str.lower()):
+        if name.startswith("rescuer_"):
+            out[rid] = 0.0                      # personal handles do not imitate shelters
+            continue
+        best = 0.0
+        for sid, sname in pool:
+            if sid != rid:
+                best = max(best, SequenceMatcher(None, name, sname).ratio())
+        out[rid] = round(best, 3)
+    return pd.Series(out)
+
+
 def moderator_rules(f: pd.DataFrame) -> pd.Series:
     """Checklist a careful human moderator would apply. One point per red flag."""
     flags = pd.DataFrame({
@@ -94,6 +119,7 @@ def moderator_rules(f: pd.DataFrame) -> pd.Series:
         "no_treatment_quote": f["el_treatment_quote"] == 0,
         "identity_mismatch": f["el_identity_match"] == 0,
         "open_past_cases": f["rescuer_prior_open"] >= 2,
+        "name_copies_a_shelter": (f["name_lookalike_shelter"] >= 0.85) & (f["rescuer_new_account_90d"] == 1),
     })
     # Small tie-breaker so equal scores rank by goal excess
     return flags.sum(axis=1) + 0.01 * f["goal_vs_clinic_high"].clip(upper=5)

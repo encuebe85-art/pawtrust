@@ -31,7 +31,44 @@ STATE_NAMES = {
     41342: "Sarawak", 41326: "Selangor", 41361: "Terengganu",
 }
 
-LABEL_COLUMNS = ["label_is_fraud", "label_fraud_type", "label_photo_origin", "label_rescuer_is_new_fraud_account"]
+LABEL_COLUMNS = ["label_is_fraud", "label_fraud_type", "label_photo_origin", "label_rescuer_is_new_fraud_account",
+                 "label_sophisticated_signal"]
+
+# Synthetic shelter names: real Malaysian shelters are never named in the simulation
+_NAME_A = ["Paws", "Second Chance", "Happy Tails", "Kind Hearts", "Furry Friends", "Whiskers", "Hope", "Safe Haven",
+           "Little Paws", "Gentle Paws", "Bright Eyes", "Wagging Tails", "Purrfect", "Rainbow", "Stray Love"]
+_NAME_B = ["Shelter", "Rescue", "Sanctuary", "Animal Home", "Pet Haven", "Society"]
+
+
+def shelter_names(n: int, rng: np.random.Generator) -> list[str]:
+    names, seen = [], set()
+    for i in range(n):
+        base = f"{_NAME_A[rng.integers(len(_NAME_A))]} {_NAME_B[rng.integers(len(_NAME_B))]}"
+        name = base
+        for place in ["KL", "Penang", "Johor", "Ipoh", "Klang", "Melaka", "Kuantan", "Seremban", "Petaling"]:
+            if name not in seen:
+                break
+            name = f"{base} {place}"
+        if name in seen:
+            name = f"{base} {i}"
+        seen.add(name)
+        names.append(name)
+    return names
+
+
+def impersonate(name: str, rng: np.random.Generator) -> str:
+    """A look-alike of a shelter name: a typo, an added word or a swapped word."""
+    k = rng.integers(4)
+    if k == 0:                                   # doubled letter
+        i = int(rng.integers(1, len(name) - 1))
+        return name[:i] + name[i] + name[i:]
+    if k == 1:
+        return name + [" Official", " Malaysia", " KL", " Fund"][rng.integers(4)]
+    if k == 2:
+        last = name.split()[-1]
+        alt = {"Shelter": "Rescue", "Rescue": "Shelter", "Sanctuary": "Shelter"}.get(last, "Rescue")
+        return name[: -len(last)] + alt
+    return name.replace(" ", "", 1)              # words run together
 
 
 @dataclass
@@ -99,15 +136,20 @@ def build_rescuers(sim: Sim, animals: pd.DataFrame) -> pd.DataFrame:
     days = np.round(rng.lognormal(np.log(med), sig) * 30.4).astype(int)
     g["account_created"] = sim.start - pd.to_timedelta(days, unit="D")
     g["is_new_fraud_account"] = False
+    shelters = g["rescuer_type"] == "shelter"
+    g["display_name"] = [f"rescuer_{rid[:6]}" for rid in g["rescuer_id"]]
+    g.loc[shelters, "display_name"] = shelter_names(int(shelters.sum()), rng)
     return g
 
 
-def new_fraud_rescuer(sim: Sim, idx: int, state: int, created: pd.Timestamp) -> dict:
+def new_fraud_rescuer(sim: Sim, idx: int, state: int, created: pd.Timestamp, display_name: str | None = None) -> dict:
     days_before = int(sim.rng.integers(0, 90))
+    rid = f"NEW{idx:05d}"
     return {
-        "rescuer_id": f"NEW{idx:05d}", "n_profiles": 0, "state": state, "rescuer_type": "individual",
+        "rescuer_id": rid, "n_profiles": 0, "state": state, "rescuer_type": "individual",
         "verified": bool(sim.rng.random() < 0.15),
         "account_created": created - pd.Timedelta(days=days_before), "is_new_fraud_account": True,
+        "display_name": display_name or f"rescuer_{rid.lower()}",
     }
 
 
@@ -189,6 +231,9 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         treatments["species"] = None
     span_days = (sim.end - sim.start).days
     resc_by_id = rescuers.set_index("rescuer_id")
+    # Impersonators copy the names of large, verified shelters
+    big = rescuers[(rescuers["rescuer_type"] == "shelter") & rescuers["verified"]]
+    shelter_pool = big.nlargest(30, "n_profiles")["display_name"].tolist() or ["Paws Shelter"]
     new_rescuers: list[dict] = []
     noise_share = rng.uniform(*cl["honest_noise_share"])
 
@@ -209,9 +254,16 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         camp_end = created + pd.Timedelta(days=duration)
         state = int(a["State"])
 
-        # Rescuer: most fraud comes from fresh accounts, some from existing ones
-        if is_fraud and rng.random() < fr.get("new_account_share", 0.6):
-            r = new_fraud_rescuer(sim, len(new_rescuers), state, created)
+        # Sophisticated fraud looks honest in everything except one signal
+        soph = ftype == "sophisticated"
+        signal = str(rng.choice(fr["types"]["sophisticated"]["single_signal"])) if soph else ""
+        looks_legit = (not is_fraud) or soph
+
+        # Rescuer: impersonators always open a fresh account; sophisticated fraud never does;
+        # the other types come from fresh accounts with probability new_account_share
+        if ftype == "ngo_impersonation" or (is_fraud and not soph and rng.random() < fr.get("new_account_share", 0.6)):
+            fake = impersonate(str(rng.choice(shelter_pool)), rng) if ftype == "ngo_impersonation" else None
+            r = new_fraud_rescuer(sim, len(new_rescuers), state, created, fake)
             new_rescuers.append(r)
             rescuer_id, verified, r_type, new_acct = r["rescuer_id"], r["verified"], "individual", True
         else:
@@ -229,13 +281,16 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         cost = round(cost, 2)
         if ftype == "inflated_goal":
             goal = cost * rng.uniform(*fr["types"]["inflated_goal"]["goal_multiplier"])
+        elif signal == "inflated_goal":           # mild inflation, close to an honest margin
+            goal = cost * rng.uniform(*fr["types"]["sophisticated"]["goal_multiplier"])
         else:
             goal = cost * (1 + rng.uniform(*cc["honest_margin"]))
         goal = float(max(cc["goal_rounding_rm"], round(goal / cc["goal_rounding_rm"]) * cc["goal_rounding_rm"]))
 
         # Payment destination at creation
         # Three observable destinations; a fraudster's account looks like anyone else's personal account
-        if is_fraud and ftype != "account_change" and rng.random() < fr["personal_account_share"]:
+        if signal == "personal_account" or (
+                is_fraud and not soph and ftype != "account_change" and rng.random() < fr["personal_account_share"]):
             dest = "personal_account"
         elif rng.random() < direct_to_clinic_share(cfg, goal):
             dest = "clinic"
@@ -249,20 +304,20 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         # Photo: own new photo, or a photo reused from another rescuer's earlier case
         photo_origin = "own"
         photo_id = f"PH{pos:05d}"
-        if ftype == "recycled_photo":
+        if ftype == "recycled_photo" or signal == "recycled_photo":
             others = [p for p in photo_owner if p[1] != rescuer_id and p[2] < created]
-            if others and rng.random() < 0.7:
+            if others and (soph or rng.random() < 0.7):
                 photo_id = others[rng.integers(len(others))][0]
                 photo_origin = "other_case"
             else:
                 photo_id = f"EXT{pos:05d}"
                 photo_origin = "external_altered"   # Pawpularity photo altered; matched in week 3
         photo_owner.append((photo_id, rescuer_id, created))
-        has_photo = bool(a["PhotoAmt"] > 0) or ftype == "recycled_photo"   # only photo fraud needs a photo
+        has_photo = bool(a["PhotoAmt"] > 0) or photo_origin != "own"   # only photo fraud needs a photo
 
         # Case file elements available at creation
         def p(legit: float, fraud: float) -> bool:
-            return bool(rng.random() < (fraud if is_fraud else legit))
+            return bool(rng.random() < (legit if looks_legit else fraud))
         diag_fraud = {"recycled_photo": 0.60, "inflated_goal": 0.80, "account_change": 0.85, "no_closing_docs": 0.50}.get(ftype, 0.9)
         el = {
             "el_photo": has_photo,
@@ -274,7 +329,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         }
 
         # Donations
-        funded = rng.uniform(*(dc["funded_share_fraud"] if is_fraud else dc["funded_share_legit"]))
+        funded = rng.uniform(*(dc["funded_share_legit"] if looks_legit else dc["funded_share_fraud"]))
         target = goal * funded
         raised, k = 0.0, 0
         mu = np.log(dc["median_rm"])
@@ -318,7 +373,8 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         noisy = (not is_fraud) and rng.random() < noise_share
         if is_fraud:
             # As in v0: some frauds still close with all four proofs, which keeps detection hard
-            if rng.random() < fr["close_prob"][ftype]:
+            close_p = 0.0 if signal == "no_closing" else fr["close_prob"][ftype]
+            if rng.random() < close_p:
                 present = {d: True for d in proofs}
             else:
                 present = {d: bool(rng.random() < fr["partial_proof_share"]) for d in proofs}
@@ -334,7 +390,8 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         close_ts = camp_end + pd.Timedelta(days=float(delay))
         closed = all(present.values())
         invoice_amount = round(cost, 2)
-        n_followups = 0 if ftype == "no_closing_docs" else int(rng.poisson(0.8 if is_fraud else 2.5))
+        stops_updates = ftype == "no_closing_docs" or signal == "no_closing"
+        n_followups = 0 if stops_updates else int(rng.poisson(2.5 if looks_legit else 0.8))
         name_on_invoice_match = not (ftype == "recycled_photo" and rng.random() < 0.5)
         for d in proofs:
             if present[d]:
@@ -348,7 +405,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         surplus = round(raised - invoice_amount, 2) if present["clinic_invoice"] else None
         # Surplus declared to the general fund: most honest rescuers do, few fraudsters do.
         # Probabilistic on purpose, so this column is a signal and not a copy of the label.
-        declare_p = fr.get("surplus_declared_share", {"legit": 0.9, "fraud": 0.1})["fraud" if is_fraud else "legit"]
+        declare_p = fr.get("surplus_declared_share", {"legit": 0.9, "fraud": 0.1})["fraud" if (is_fraud and not (soph and signal != "inflated_goal")) else "legit"]
         surplus_to_general_fund = surplus is not None and surplus > 0 and bool(rng.random() < declare_p)
 
         case_rows.append({
@@ -367,6 +424,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             "surplus_rm": surplus, "surplus_to_general_fund": surplus_to_general_fund,
             "label_is_fraud": is_fraud, "label_fraud_type": ftype or "none",
             "label_photo_origin": photo_origin, "label_rescuer_is_new_fraud_account": new_acct,
+            "label_sophisticated_signal": signal or "none",
         })
 
     cases = pd.DataFrame(case_rows)

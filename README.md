@@ -7,12 +7,14 @@ PawTrust scores each medical-case campaign, checks its photos and its budget,
 and reconciles donations against the clinic's invoice. It never holds money:
 donations go straight to the treating clinic whenever one is identified.
 
-## Status: week 1 – minimal simulator
+## Status: week 2 – six fraud types
 
 `src/pawtrust/sim/simulate.py` generates 18 months of medical-case campaigns on
 top of real animals from the Adoption Prediction data, with four fraud types:
-recycled photo, inflated goal, mid-campaign account change, and no closing
-documents. Card-testing bots are labelled separately, per donation.
+recycled photo, inflated goal, mid-campaign account change, no closing
+documents, NGO impersonation (a new account copying a shelter's name) and
+sophisticated fraud (an established rescuer whose case looks honest except for
+one signal). Card-testing bots are labelled separately, per donation.
 
 ## Week 1 – baseline trust score
 
@@ -32,6 +34,7 @@ pip install -r requirements.txt
 PYTHONPATH=src python -m pawtrust.sim.simulate --config config/config.yaml
 PYTHONPATH=src python -m pawtrust.sim.simulate --fraud-rate 0.02 --out data/sim_rate02
 PYTHONPATH=src python -m pawtrust.models.baseline --sim data/sim --out results/baseline
+PYTHONPATH=src python -m pawtrust.models.sensitivity --out results/sensitivity
 PYTHONPATH=src python -m pytest -q
 ```
 

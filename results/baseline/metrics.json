@@ -6,32 +6,36 @@
       "n_cases": 3000,
       "n_fraud": 180,
       "prevalence": 0.06,
-      "pr_auc": 0.759,
-      "roc_auc": 0.932,
+      "pr_auc": 0.714,
+      "roc_auc": 0.927,
       "top5_cases_reviewed": 150,
-      "top5_recall": 0.656,
-      "top5_precision": 0.787,
+      "top5_recall": 0.606,
+      "top5_precision": 0.727,
       "top5_recall_by_type": {
-        "account_change": 0.343,
-        "inflated_goal": 0.915,
-        "no_closing_docs": 0.455,
-        "recycled_photo": 0.796
+        "account_change": 0.286,
+        "inflated_goal": 0.85,
+        "ngo_impersonation": 0.852,
+        "no_closing_docs": 0.512,
+        "recycled_photo": 0.656,
+        "sophisticated": 0.211
       }
     },
     "logistic": {
       "n_cases": 3000,
       "n_fraud": 180,
       "prevalence": 0.06,
-      "pr_auc": 0.805,
-      "roc_auc": 0.95,
+      "pr_auc": 0.834,
+      "roc_auc": 0.94,
       "top5_cases_reviewed": 150,
-      "top5_recall": 0.656,
-      "top5_precision": 0.787,
+      "top5_recall": 0.722,
+      "top5_precision": 0.867,
       "top5_recall_by_type": {
-        "account_change": 0.429,
-        "inflated_goal": 0.787,
-        "no_closing_docs": 0.432,
-        "recycled_photo": 0.87
+        "account_change": 0.524,
+        "inflated_goal": 0.875,
+        "ngo_impersonation": 0.926,
+        "no_closing_docs": 0.634,
+        "recycled_photo": 0.781,
+        "sophisticated": 0.421
       }
     },
     "logistic_folds": [
@@ -39,118 +43,122 @@
         "fold": 0,
         "n_test": 601,
         "fraud_test": 36,
-        "pr_auc": 0.805
+        "pr_auc": 0.853
       },
       {
         "fold": 1,
-        "n_test": 600,
+        "n_test": 601,
         "fraud_test": 36,
-        "pr_auc": 0.752
+        "pr_auc": 0.834
       },
       {
         "fold": 2,
-        "n_test": 599,
+        "n_test": 600,
         "fraud_test": 36,
-        "pr_auc": 0.867
+        "pr_auc": 0.886
       },
       {
         "fold": 3,
-        "n_test": 600,
+        "n_test": 599,
         "fraud_test": 36,
-        "pr_auc": 0.794
+        "pr_auc": 0.767
       },
       {
         "fold": 4,
-        "n_test": 600,
+        "n_test": 599,
         "fraud_test": 36,
-        "pr_auc": 0.819
+        "pr_auc": 0.836
       }
     ]
   },
   "temporal_holdout": {
     "cutoff": "2026-06-01",
-    "n_train": 2252,
+    "n_train": 2249,
     "rules": {
-      "n_cases": 748,
-      "n_fraud": 46,
-      "prevalence": 0.0615,
-      "pr_auc": 0.755,
-      "roc_auc": 0.901,
-      "top5_cases_reviewed": 37,
-      "top5_recall": 0.652,
-      "top5_precision": 0.811,
+      "n_cases": 751,
+      "n_fraud": 40,
+      "prevalence": 0.0533,
+      "pr_auc": 0.588,
+      "roc_auc": 0.875,
+      "top5_cases_reviewed": 38,
+      "top5_recall": 0.55,
+      "top5_precision": 0.579,
       "top5_recall_by_type": {
-        "account_change": 0.4,
-        "inflated_goal": 0.917,
-        "no_closing_docs": 0.455,
-        "recycled_photo": 0.769
+        "account_change": 0.5,
+        "inflated_goal": 0.8,
+        "ngo_impersonation": 1.0,
+        "no_closing_docs": 0.333,
+        "recycled_photo": 0.6,
+        "sophisticated": 0.2
       }
     },
     "logistic": {
-      "n_cases": 748,
-      "n_fraud": 46,
-      "prevalence": 0.0615,
-      "pr_auc": 0.758,
-      "roc_auc": 0.909,
-      "top5_cases_reviewed": 37,
-      "top5_recall": 0.652,
-      "top5_precision": 0.811,
+      "n_cases": 751,
+      "n_fraud": 40,
+      "prevalence": 0.0533,
+      "pr_auc": 0.728,
+      "roc_auc": 0.896,
+      "top5_cases_reviewed": 38,
+      "top5_recall": 0.7,
+      "top5_precision": 0.737,
       "top5_recall_by_type": {
-        "account_change": 0.3,
-        "inflated_goal": 0.833,
-        "no_closing_docs": 0.455,
-        "recycled_photo": 0.923
+        "account_change": 0.5,
+        "inflated_goal": 0.8,
+        "ngo_impersonation": 1.0,
+        "no_closing_docs": 0.833,
+        "recycled_photo": 0.6,
+        "sophisticated": 0.5
       }
     }
   },
   "top_coefficients": [
     {
-      "feature": "rescuer_new_account_90d",
-      "coef": 1.039
-    },
-    {
-      "feature": "photo_seen_other_rescuer",
-      "coef": 0.871
-    },
-    {
-      "feature": "goal_vs_clinic_mid",
-      "coef": 0.748
-    },
-    {
-      "feature": "log_goal_rm",
-      "coef": -0.727
-    },
-    {
-      "feature": "raised_share_asof",
-      "coef": -0.724
-    },
-    {
-      "feature": "severity_minor",
-      "coef": -0.6
-    },
-    {
-      "feature": "severity_severe",
-      "coef": 0.597
+      "feature": "name_lookalike_shelter",
+      "coef": 0.903
     },
     {
       "feature": "el_safe_destination",
-      "coef": -0.59
+      "coef": -0.851
     },
     {
-      "feature": "el_photo",
-      "coef": 0.477
+      "feature": "goal_vs_clinic_mid",
+      "coef": 0.85
     },
     {
-      "feature": "payout_changed_by_asof",
-      "coef": 0.42
+      "feature": "photo_seen_other_rescuer",
+      "coef": 0.84
     },
     {
-      "feature": "el_identity_match",
-      "coef": -0.405
+      "feature": "rescuer_new_account_90d",
+      "coef": 0.787
+    },
+    {
+      "feature": "rescuer_type_shelter",
+      "coef": -0.777
+    },
+    {
+      "feature": "rescuer_type_individual",
+      "coef": 0.76
+    },
+    {
+      "feature": "rescuer_verified",
+      "coef": 0.572
     },
     {
       "feature": "case_file_completeness",
-      "coef": -0.403
+      "coef": -0.479
+    },
+    {
+      "feature": "age_months",
+      "coef": -0.465
+    },
+    {
+      "feature": "payout_changed_by_asof",
+      "coef": 0.425
+    },
+    {
+      "feature": "payout_initial_rescuer_verified_account",
+      "coef": -0.366
     }
   ]
 }

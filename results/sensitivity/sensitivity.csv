@@ -1,0 +1,13 @@
+scenario,fraud_rate,model,n_fraud,pr_auc,lift,top5_recall,top5_precision
+base,0.02,checklist,60,0.65,32.5,0.75,0.3
+base,0.02,logistic,60,0.698,34.9,0.783,0.313
+base,0.06,checklist,180,0.714,11.9,0.606,0.727
+base,0.06,logistic,180,0.834,13.9,0.722,0.867
+base,0.1,checklist,300,0.792,7.9,0.47,0.94
+base,0.1,logistic,300,0.87,8.7,0.5,1.0
+conservative,0.02,checklist,60,0.509,25.4,0.617,0.247
+conservative,0.02,logistic,60,0.543,27.2,0.667,0.267
+conservative,0.06,checklist,180,0.602,10.0,0.5,0.6
+conservative,0.06,logistic,180,0.721,12.0,0.644,0.773
+conservative,0.1,checklist,300,0.656,6.6,0.443,0.887
+conservative,0.1,logistic,300,0.756,7.6,0.493,0.987

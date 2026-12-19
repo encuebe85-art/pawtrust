@@ -29,9 +29,23 @@ def test_reproducible():
     pd.testing.assert_frame_equal(a, b)
 
 
-def test_four_fraud_types_present(tables):
+def test_six_fraud_types_present(tables):
     types = set(tables["cases"]["label_fraud_type"]) - {"none"}
-    assert types == {"recycled_photo", "inflated_goal", "account_change", "no_closing_docs"}
+    assert types == {"recycled_photo", "inflated_goal", "account_change", "no_closing_docs",
+                     "ngo_impersonation", "sophisticated"}
+
+
+def test_impersonators_are_new_and_sophisticated_are_not(tables):
+    c = tables["cases"]
+    assert c.loc[c["label_fraud_type"] == "ngo_impersonation", "label_rescuer_is_new_fraud_account"].all()
+    assert not c.loc[c["label_fraud_type"] == "sophisticated", "label_rescuer_is_new_fraud_account"].any()
+
+
+def test_sophisticated_has_exactly_one_signal(tables):
+    c = tables["cases"]
+    soph = c[c["label_fraud_type"] == "sophisticated"]
+    assert (soph["label_sophisticated_signal"] != "none").all()
+    assert (c.loc[c["label_fraud_type"] != "sophisticated", "label_sophisticated_signal"] == "none").all()
 
 
 def test_fraud_count_is_exact(tables):
