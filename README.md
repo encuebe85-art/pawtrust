@@ -14,6 +14,15 @@ top of real animals from the Adoption Prediction data, with four fraud types:
 recycled photo, inflated goal, mid-campaign account change, and no closing
 documents. Card-testing bots are labelled separately, per donation.
 
+## Week 1 – baseline trust score
+
+`src/pawtrust/models/baseline.py` scores each case at the moderator's first
+review (day 7) with a moderator checklist and a logistic regression, using only
+what is known by then (`src/pawtrust/features.py`). Validation: 5-fold CV
+grouped by rescuer, plus a temporal holdout (train on the first 12 months, test
+on the last 6). Metrics: PR-AUC and the share of fraud caught when a moderator
+reviews only the riskiest 5% of cases. Results go to `results/baseline/`.
+
 ## Reproduce
 
 ```bash
@@ -22,6 +31,7 @@ pip install -r requirements.txt
 ./scripts/download_data.sh            # needs ~/.kaggle/access_token (Kaggle API token)
 PYTHONPATH=src python -m pawtrust.sim.simulate --config config/config.yaml
 PYTHONPATH=src python -m pawtrust.sim.simulate --fraud-rate 0.02 --out data/sim_rate02
+PYTHONPATH=src python -m pawtrust.models.baseline --sim data/sim --out results/baseline
 PYTHONPATH=src python -m pytest -q
 ```
 

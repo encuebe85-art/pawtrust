@@ -1,0 +1,156 @@
+{
+  "asof_days": 7,
+  "seed": 20261218,
+  "grouped_cv": {
+    "rules": {
+      "n_cases": 3000,
+      "n_fraud": 180,
+      "prevalence": 0.06,
+      "pr_auc": 0.759,
+      "roc_auc": 0.932,
+      "top5_cases_reviewed": 150,
+      "top5_recall": 0.656,
+      "top5_precision": 0.787,
+      "top5_recall_by_type": {
+        "account_change": 0.343,
+        "inflated_goal": 0.915,
+        "no_closing_docs": 0.455,
+        "recycled_photo": 0.796
+      }
+    },
+    "logistic": {
+      "n_cases": 3000,
+      "n_fraud": 180,
+      "prevalence": 0.06,
+      "pr_auc": 0.805,
+      "roc_auc": 0.95,
+      "top5_cases_reviewed": 150,
+      "top5_recall": 0.656,
+      "top5_precision": 0.787,
+      "top5_recall_by_type": {
+        "account_change": 0.429,
+        "inflated_goal": 0.787,
+        "no_closing_docs": 0.432,
+        "recycled_photo": 0.87
+      }
+    },
+    "logistic_folds": [
+      {
+        "fold": 0,
+        "n_test": 601,
+        "fraud_test": 36,
+        "pr_auc": 0.805
+      },
+      {
+        "fold": 1,
+        "n_test": 600,
+        "fraud_test": 36,
+        "pr_auc": 0.752
+      },
+      {
+        "fold": 2,
+        "n_test": 599,
+        "fraud_test": 36,
+        "pr_auc": 0.867
+      },
+      {
+        "fold": 3,
+        "n_test": 600,
+        "fraud_test": 36,
+        "pr_auc": 0.794
+      },
+      {
+        "fold": 4,
+        "n_test": 600,
+        "fraud_test": 36,
+        "pr_auc": 0.819
+      }
+    ]
+  },
+  "temporal_holdout": {
+    "cutoff": "2026-06-01",
+    "n_train": 2252,
+    "rules": {
+      "n_cases": 748,
+      "n_fraud": 46,
+      "prevalence": 0.0615,
+      "pr_auc": 0.755,
+      "roc_auc": 0.901,
+      "top5_cases_reviewed": 37,
+      "top5_recall": 0.652,
+      "top5_precision": 0.811,
+      "top5_recall_by_type": {
+        "account_change": 0.4,
+        "inflated_goal": 0.917,
+        "no_closing_docs": 0.455,
+        "recycled_photo": 0.769
+      }
+    },
+    "logistic": {
+      "n_cases": 748,
+      "n_fraud": 46,
+      "prevalence": 0.0615,
+      "pr_auc": 0.758,
+      "roc_auc": 0.909,
+      "top5_cases_reviewed": 37,
+      "top5_recall": 0.652,
+      "top5_precision": 0.811,
+      "top5_recall_by_type": {
+        "account_change": 0.3,
+        "inflated_goal": 0.833,
+        "no_closing_docs": 0.455,
+        "recycled_photo": 0.923
+      }
+    }
+  },
+  "top_coefficients": [
+    {
+      "feature": "rescuer_new_account_90d",
+      "coef": 1.039
+    },
+    {
+      "feature": "photo_seen_other_rescuer",
+      "coef": 0.871
+    },
+    {
+      "feature": "goal_vs_clinic_mid",
+      "coef": 0.748
+    },
+    {
+      "feature": "log_goal_rm",
+      "coef": -0.727
+    },
+    {
+      "feature": "raised_share_asof",
+      "coef": -0.724
+    },
+    {
+      "feature": "severity_minor",
+      "coef": -0.6
+    },
+    {
+      "feature": "severity_severe",
+      "coef": 0.597
+    },
+    {
+      "feature": "el_safe_destination",
+      "coef": -0.59
+    },
+    {
+      "feature": "el_photo",
+      "coef": 0.477
+    },
+    {
+      "feature": "payout_changed_by_asof",
+      "coef": 0.42
+    },
+    {
+      "feature": "el_identity_match",
+      "coef": -0.405
+    },
+    {
+      "feature": "case_file_completeness",
+      "coef": -0.403
+    }
+  ]
+}

@@ -24,9 +24,9 @@ rescuers:
   verified_share:
     individual: 0.55              # source: assumption
     shelter: 0.95                 # source: assumption
-  account_age_months:
-    individual: [1, 60]           # source: assumption
-    shelter: [12, 120]            # source: assumption
+  account_age_months:             # lognormal at the start of the period, as in v0; source: assumption
+    individual: {median: 8, sigma: 0.9}     # ~14% of individuals have accounts under 3 months
+    shelter: {median: 36, sigma: 0.5}
 
 clinics:
   per_state_base: 3               # clinics per state, plus extra in proportion to cases; source: assumption
@@ -58,7 +58,7 @@ donations:
   sigma_log: 0.9                  # lognormal spread; source: assumption
   decay_days: 5                   # donations arrive front-loaded, exponential decay; source: assumption
   funded_share_legit: [0.55, 1.10]   # raised / goal for legitimate cases, uniform; source: assumption
-  funded_share_fraud: [0.25, 0.80]   # source: assumption
+  funded_share_fraud: [0.35, 0.95]   # overlaps the legit range on purpose; source: assumption
   n_devices_pool: 40000
   bot_attack_case_share: 0.03     # share of cases hit by card testing, independent of fraud; source: assumption
   bot_burst_size: [30, 150]

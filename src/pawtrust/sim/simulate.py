@@ -93,10 +93,11 @@ def build_rescuers(sim: Sim, animals: pd.DataFrame) -> pd.DataFrame:
     rng = sim.rng
     verified_p = g["rescuer_type"].map(c["verified_share"]).to_numpy()
     g["verified"] = rng.random(len(g)) < verified_p
-    lo = g["rescuer_type"].map(lambda t: c["account_age_months"][t][0]).to_numpy()
-    hi = g["rescuer_type"].map(lambda t: c["account_age_months"][t][1]).to_numpy()
-    months = rng.integers(lo, hi + 1)
-    g["account_created"] = [sim.start - pd.DateOffset(months=int(m)) for m in months]
+    # Account age at the start of the period, lognormal as in v0: many individuals are recent
+    med = g["rescuer_type"].map(lambda t: c["account_age_months"][t]["median"]).to_numpy(dtype=float)
+    sig = g["rescuer_type"].map(lambda t: c["account_age_months"][t]["sigma"]).to_numpy(dtype=float)
+    days = np.round(rng.lognormal(np.log(med), sig) * 30.4).astype(int)
+    g["account_created"] = sim.start - pd.to_timedelta(days, unit="D")
     g["is_new_fraud_account"] = False
     return g
 
@@ -233,12 +234,13 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         goal = float(max(cc["goal_rounding_rm"], round(goal / cc["goal_rounding_rm"]) * cc["goal_rounding_rm"]))
 
         # Payment destination at creation
+        # Three observable destinations; a fraudster's account looks like anyone else's personal account
         if is_fraud and ftype != "account_change" and rng.random() < fr["personal_account_share"]:
-            dest = "personal_account_new"
+            dest = "personal_account"
         elif rng.random() < direct_to_clinic_share(cfg, goal):
             dest = "clinic"
         else:
-            dest = "rescuer_verified_account" if verified else "personal_account_unverified"
+            dest = "rescuer_verified_account" if verified else "personal_account"
         payout_changed, payout_change_day = False, None
         if ftype == "account_change":
             payout_changed = True
@@ -256,7 +258,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
                 photo_id = f"EXT{pos:05d}"
                 photo_origin = "external_altered"   # Pawpularity photo altered; matched in week 3
         photo_owner.append((photo_id, rescuer_id, created))
-        has_photo = bool(a["PhotoAmt"] > 0) or is_fraud
+        has_photo = bool(a["PhotoAmt"] > 0) or ftype == "recycled_photo"   # only photo fraud needs a photo
 
         # Case file elements available at creation
         def p(legit: float, fraud: float) -> bool:
@@ -283,7 +285,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             device_counter_choice = int(rng.integers(dc["n_devices_pool"]))
             to_dest = dest
             if payout_changed and t >= payout_change_day:
-                to_dest = "personal_account_new"
+                to_dest = "personal_account"
             donation_rows.append({
                 "donation_id": f"D{len(donation_rows):07d}", "case_id": case_id, "ts": ts,
                 "amount_rm": amt, "device_id": f"DV{device_counter_choice:06d}",
@@ -369,6 +371,16 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
 
     cases = pd.DataFrame(case_rows)
     cases = add_rescuer_history_as_of(cases)
+    # Account age is measured back from each rescuer's first case, so honest rescuers who
+    # joined recently also exist across the whole period (not only at its start).
+    first_case = cases.groupby("rescuer_id")["created_ts"].min()
+    honest = rescuers["rescuer_id"].isin(first_case.index)
+    rc = cfg["rescuers"]["account_age_months"]
+    med = rescuers.loc[honest, "rescuer_type"].map(lambda t: rc[t]["median"]).to_numpy(dtype=float)
+    sig = rescuers.loc[honest, "rescuer_type"].map(lambda t: rc[t]["sigma"]).to_numpy(dtype=float)
+    days = np.round(rng.lognormal(np.log(med), sig) * 30.4).astype(int)
+    rescuers.loc[honest, "account_created"] = (
+        rescuers.loc[honest, "rescuer_id"].map(first_case).to_numpy() - pd.to_timedelta(days, unit="D"))
     if new_rescuers:
         rescuers = pd.concat([rescuers, pd.DataFrame(new_rescuers)], ignore_index=True)
     rescuers["state_name"] = rescuers["state"].map(STATE_NAMES)
