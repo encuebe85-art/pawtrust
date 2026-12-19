@@ -34,7 +34,7 @@ pip install -r requirements.txt
 PYTHONPATH=src python -m pawtrust.sim.simulate --config config/config.yaml
 PYTHONPATH=src python -m pawtrust.sim.simulate --fraud-rate 0.02 --out data/sim_rate02
 PYTHONPATH=src python -m pawtrust.models.baseline --sim data/sim --out results/baseline
-PYTHONPATH=src python -m pawtrust.models.sensitivity --out results/sensitivity
+PYTHONPATH=src python -m pawtrust.models.sensitivity --seeds 5 --out results/sensitivity
 PYTHONPATH=src python -m pytest -q
 ```
 

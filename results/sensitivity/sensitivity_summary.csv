@@ -1,0 +1,13 @@
+scenario,fraud_rate,model,n_fraud,pr_auc_mean,pr_auc_min,pr_auc_max,lift_mean,top5_recall_mean,top5_recall_min,top5_recall_max,logistic_wins_share
+base,0.02,checklist,60.0,0.595,0.555,0.65,29.74,0.69,0.633,0.75,1.0
+base,0.02,logistic,60.0,0.646,0.607,0.698,32.3,0.743,0.683,0.783,1.0
+base,0.06,checklist,180.0,0.71,0.685,0.728,11.82,0.608,0.556,0.656,1.0
+base,0.06,logistic,180.0,0.814,0.768,0.846,13.56,0.698,0.656,0.722,1.0
+base,0.1,checklist,300.0,0.784,0.751,0.804,7.82,0.466,0.453,0.477,1.0
+base,0.1,logistic,300.0,0.86,0.836,0.879,8.6,0.494,0.487,0.5,1.0
+conservative,0.02,checklist,60.0,0.428,0.371,0.509,21.44,0.55,0.467,0.617,1.0
+conservative,0.02,logistic,60.0,0.532,0.506,0.543,26.66,0.61,0.567,0.667,1.0
+conservative,0.06,checklist,180.0,0.6,0.556,0.643,9.98,0.51,0.489,0.556,1.0
+conservative,0.06,logistic,180.0,0.726,0.7,0.745,12.1,0.627,0.567,0.656,1.0
+conservative,0.1,checklist,300.0,0.66,0.632,0.69,6.6,0.438,0.423,0.453,1.0
+conservative,0.1,logistic,300.0,0.76,0.743,0.782,7.58,0.483,0.473,0.493,1.0
