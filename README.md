@@ -40,6 +40,7 @@ PYTHONPATH=src python -m pawtrust.photos.evaluate --method phash
 pip install -r requirements-photos.txt          # once, for the embedding
 PYTHONPATH=src python -m pawtrust.photos.evaluate --method both
 PYTHONPATH=src python -m pawtrust.photos.dedupe --source both   # repeated photos in the real data
+PYTHONPATH=src python -m pawtrust.photos.corroborate             # check each pair against its two listings
 ```
 
 ## Reproduce

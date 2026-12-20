@@ -71,3 +71,15 @@ def test_near_pairs_finds_planted_duplicates():
     h[20] = h[7] ^ np.uint64(0b101)                # 2 bits apart
     pairs = {(i, j): d for i, j, d in near_pairs(h, 3)}
     assert pairs.get((3, 10)) == 0 and pairs.get((7, 20)) == 2
+
+
+def test_corroboration_groups():
+    import pandas as pd
+    from pawtrust.photos.corroborate import corroborate
+    pets = pd.DataFrame({
+        "PetID": ["a", "b", "c", "d", "e", "f"], "Name": ["Milo", "Milo", "Kitty", "Rex", "Bob", "Tom"],
+        "Type": [1, 1, 2, 1, 1, 1], "Age": [6] * 6, "Gender": [1, 1, 1, 1, 1, 2], "State": [1] * 6,
+        "Quantity": [1] * 6, "Description": [None] * 6})
+    pairs = pd.DataFrame({"pet_a": ["a", "c", "e"], "pet_b": ["b", "d", "f"], "kind": ["different_rescuers"] * 3})
+    g = corroborate(pairs, pets)["group"].tolist()
+    assert g == ["likely_cross_posting", "contradictory", "contradictory"]
