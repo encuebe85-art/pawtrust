@@ -61,3 +61,13 @@ def test_threshold_keeps_false_alarms_near_target():
     res = evaluate_scores(pos, np.zeros(100, int), np.zeros(100, int), np.array(["x"] * 100), neg_c, neg_t,
                           higher_is_match=False)
     assert res["recall_all"] == 1.0 and res["false_alarm_rate_test"] <= 0.05
+
+
+def test_near_pairs_finds_planted_duplicates():
+    from pawtrust.photos.dedupe import near_pairs
+    rng = np.random.default_rng(4)
+    h = rng.integers(0, 2**63, size=500, dtype=np.int64).astype(np.uint64)
+    h[10] = h[3]                                   # identical
+    h[20] = h[7] ^ np.uint64(0b101)                # 2 bits apart
+    pairs = {(i, j): d for i, j, d in near_pairs(h, 3)}
+    assert pairs.get((3, 10)) == 0 and pairs.get((7, 20)) == 2
