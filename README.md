@@ -7,7 +7,7 @@ PawTrust scores each medical-case campaign, checks its photos and its budget,
 and reconciles donations against the clinic's invoice. It never holds money:
 donations go straight to the treating clinic whenever one is identified.
 
-## Status: week 3 – photo detector
+## Status: week 4 – final trust score
 
 `src/pawtrust/sim/simulate.py` generates 18 months of medical-case campaigns on
 top of real animals from the Adoption Prediction data, with four fraud types:
@@ -41,6 +41,22 @@ pip install -r requirements-photos.txt          # once, for the embedding
 PYTHONPATH=src python -m pawtrust.photos.evaluate --method both
 PYTHONPATH=src python -m pawtrust.photos.dedupe --source both   # repeated photos in the real data
 PYTHONPATH=src python -m pawtrust.photos.corroborate             # check each pair against its two listings
+PYTHONPATH=src python -m pawtrust.photos.review_sample --n 25    # random audit sample for review by hand
+```
+
+## Week 4 – final trust score and fairness
+
+`src/pawtrust/models/final.py` compares, on the same rescuer-grouped folds and
+over several seeds, the checklist, the logistic regression, LightGBM, and a
+logistic regression without account-age signals. It also measures how often
+honest rescuers land in the reviewed top 5%, split into new accounts (under 90
+days) and established ones. The chosen model is the logistic regression without
+account age: LightGBM did not beat it, and the full model flagged honest
+newcomers far more often. Each high-risk case gets plain reasons that state its
+own values.
+
+```bash
+PYTHONPATH=src python -m pawtrust.models.final --seeds 5 --out results/final
 ```
 
 ## Reproduce

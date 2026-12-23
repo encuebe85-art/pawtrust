@@ -5,5 +5,6 @@ pytest==9.1.1
 scikit-learn==1.9.1
 Pillow
 imagehash
+lightgbm
 kaggle  # recent version, needed for API tokens (KGAT_)
 six  # kaggle 2.2.5 needs it but does not install it

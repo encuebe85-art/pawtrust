@@ -1,0 +1,129 @@
+{
+  "summary": {
+    "checklist": {
+      "pr_auc": [
+        0.71,
+        0.685,
+        0.728
+      ],
+      "top5_recall": 0.608,
+      "top5_recall_by_type": {
+        "account_change": 0.252,
+        "inflated_goal": 0.887,
+        "ngo_impersonation": 0.91,
+        "no_closing_docs": 0.517,
+        "recycled_photo": 0.71,
+        "sophisticated": 0.075
+      },
+      "honest_new_flag_rate": 0.0669,
+      "honest_established_flag_rate": 0.0103
+    },
+    "logistic": {
+      "pr_auc": [
+        0.814,
+        0.768,
+        0.846
+      ],
+      "top5_recall": 0.698,
+      "top5_recall_by_type": {
+        "account_change": 0.442,
+        "inflated_goal": 0.834,
+        "ngo_impersonation": 0.924,
+        "no_closing_docs": 0.634,
+        "recycled_photo": 0.856,
+        "sophisticated": 0.323
+      },
+      "honest_new_flag_rate": 0.1104,
+      "honest_established_flag_rate": 0.0009
+    },
+    "logistic_fair": {
+      "pr_auc": [
+        0.767,
+        0.728,
+        0.793
+      ],
+      "top5_recall": 0.65,
+      "top5_recall_by_type": {
+        "account_change": 0.346,
+        "inflated_goal": 0.828,
+        "ngo_impersonation": 0.914,
+        "no_closing_docs": 0.484,
+        "recycled_photo": 0.837,
+        "sophisticated": 0.342
+      },
+      "honest_new_flag_rate": 0.0235,
+      "honest_established_flag_rate": 0.0108
+    },
+    "lightgbm": {
+      "pr_auc": [
+        0.811,
+        0.764,
+        0.841
+      ],
+      "top5_recall": 0.698,
+      "top5_recall_by_type": {
+        "account_change": 0.265,
+        "inflated_goal": 0.947,
+        "ngo_impersonation": 0.946,
+        "no_closing_docs": 0.609,
+        "recycled_photo": 0.868,
+        "sophisticated": 0.264
+      },
+      "honest_new_flag_rate": 0.1009,
+      "honest_established_flag_rate": 0.0015
+    },
+    "lightgbm_beats_logistic_share": 0.4
+  },
+  "explanations": {
+    "importance": {
+      "individual rescuer or shelter": 1.634,
+      "name resembles an established shelter": 1.363,
+      "donations go to the clinic or a verified account": 0.542,
+      "goal compared with this clinic's typical price": 0.457,
+      "completeness of the case file": 0.453,
+      "severity of the condition": 0.438,
+      "rescuer's identity verified": 0.271,
+      "share of the goal raised in the first week": 0.268,
+      "age of the animal": 0.261,
+      "species": 0.216,
+      "vet diagnosis provided": 0.211,
+      "number of donations in the first week": 0.164
+    },
+    "examples": [
+      {
+        "case_id": "K01469",
+        "fraud_type": "recycled_photo",
+        "trust_score_0_100": 0,
+        "reasons_raising_risk": [
+          "photo already used by another rescuer",
+          "case file only 50% complete",
+          "donations go to a personal account"
+        ]
+      },
+      {
+        "case_id": "K02849",
+        "fraud_type": "recycled_photo",
+        "trust_score_0_100": 0,
+        "reasons_raising_risk": [
+          "photo already used by another rescuer",
+          "donations go to a personal account",
+          "individual rescuer or shelter"
+        ]
+      },
+      {
+        "case_id": "K01455",
+        "fraud_type": "recycled_photo",
+        "trust_score_0_100": 0,
+        "reasons_raising_risk": [
+          "photo already used by another rescuer",
+          "case file only 50% complete",
+          "donations go to a personal account"
+        ]
+      }
+    ],
+    "riskiest_honest_newcomer": {
+      "case_id": "K02474",
+      "trust_score_0_100": 4
+    }
+  }
+}
