@@ -16,7 +16,9 @@
         "sophisticated": 0.075
       },
       "honest_new_flag_rate": 0.0669,
-      "honest_established_flag_rate": 0.0103
+      "honest_established_flag_rate": 0.0103,
+      "honest_individual_flag_rate": 0.0132,
+      "honest_shelter_flag_rate": 0.0164
     },
     "logistic": {
       "pr_auc": [
@@ -34,25 +36,29 @@
         "sophisticated": 0.323
       },
       "honest_new_flag_rate": 0.1104,
-      "honest_established_flag_rate": 0.0009
+      "honest_established_flag_rate": 0.0009,
+      "honest_individual_flag_rate": 0.0137,
+      "honest_shelter_flag_rate": 0.0004
     },
     "logistic_fair": {
       "pr_auc": [
-        0.767,
-        0.728,
-        0.793
+        0.77,
+        0.731,
+        0.795
       ],
-      "top5_recall": 0.65,
+      "top5_recall": 0.662,
       "top5_recall_by_type": {
         "account_change": 0.346,
-        "inflated_goal": 0.828,
-        "ngo_impersonation": 0.914,
-        "no_closing_docs": 0.484,
-        "recycled_photo": 0.837,
-        "sophisticated": 0.342
+        "inflated_goal": 0.859,
+        "ngo_impersonation": 0.922,
+        "no_closing_docs": 0.495,
+        "recycled_photo": 0.855,
+        "sophisticated": 0.315
       },
-      "honest_new_flag_rate": 0.0235,
-      "honest_established_flag_rate": 0.0108
+      "honest_new_flag_rate": 0.0224,
+      "honest_established_flag_rate": 0.01,
+      "honest_individual_flag_rate": 0.0165,
+      "honest_shelter_flag_rate": 0.0017
     },
     "lightgbm": {
       "pr_auc": [
@@ -70,24 +76,26 @@
         "sophisticated": 0.264
       },
       "honest_new_flag_rate": 0.1009,
-      "honest_established_flag_rate": 0.0015
+      "honest_established_flag_rate": 0.0015,
+      "honest_individual_flag_rate": 0.0134,
+      "honest_shelter_flag_rate": 0.0007
     },
     "lightgbm_beats_logistic_share": 0.4
   },
   "explanations": {
     "importance": {
-      "individual rescuer or shelter": 1.634,
-      "name resembles an established shelter": 1.363,
-      "donations go to the clinic or a verified account": 0.542,
-      "goal compared with this clinic's typical price": 0.457,
-      "completeness of the case file": 0.453,
-      "severity of the condition": 0.438,
-      "rescuer's identity verified": 0.271,
+      "individual rescuer or shelter": 1.595,
+      "name resembles an established shelter": 1.375,
+      "donations go to the clinic or a verified account": 0.537,
+      "completeness of the case file": 0.447,
+      "rescuer's identity verified": 0.277,
       "share of the goal raised in the first week": 0.268,
-      "age of the animal": 0.261,
-      "species": 0.216,
-      "vet diagnosis provided": 0.211,
-      "number of donations in the first week": 0.164
+      "goal compared with this clinic's typical price": 0.219,
+      "goal compared with what this clinic charges for this treatment": 0.216,
+      "vet diagnosis provided": 0.203,
+      "photo already used by another rescuer": 0.161,
+      "where donations are paid": 0.129,
+      "rescuer statement provided": 0.092
     },
     "examples": [
       {
@@ -107,7 +115,7 @@
         "reasons_raising_risk": [
           "photo already used by another rescuer",
           "donations go to a personal account",
-          "individual rescuer or shelter"
+          "individual rescuer, not a shelter"
         ]
       },
       {

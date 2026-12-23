@@ -48,10 +48,10 @@ PYTHONPATH=src python -m pawtrust.photos.review_sample --n 25    # random audit 
 
 `src/pawtrust/models/final.py` compares, on the same rescuer-grouped folds and
 over several seeds, the checklist, the logistic regression, LightGBM, and a
-logistic regression without account-age signals. It also measures how often
+logistic regression without account-age signals or facts about the animal. It also measures how often
 honest rescuers land in the reviewed top 5%, split into new accounts (under 90
-days) and established ones. The chosen model is the logistic regression without
-account age: LightGBM did not beat it, and the full model flagged honest
+days) and established ones, and individual rescuers and shelters. The chosen model is the logistic regression without
+account age or animal facts (species, age, severity, which have no link to fraud): LightGBM did not beat it, and the full model flagged honest
 newcomers far more often. Each high-risk case gets plain reasons that state its
 own values.
 

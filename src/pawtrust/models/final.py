@@ -41,10 +41,15 @@ FEATURES = NUMERIC + BOOLEAN + CATEGORICAL
 # honest newcomers are not ranked with fraudsters; new accounts get a verification
 # step in the product instead of a lower score.
 ACCOUNT_AGE = ["account_age_days", "rescuer_new_account_90d"]
-FAIR_NUMERIC = [c for c in NUMERIC + BOOLEAN if c not in ACCOUNT_AGE]
+# Facts about the animal (species, age, severity) have no logical link to fraud. They
+# carried weight only through the simulation, and leaving them out costs nothing.
+ANIMAL = ["age_months", "species", "severity"]
+FAIR_NUMERIC = [c for c in NUMERIC + BOOLEAN if c not in ACCOUNT_AGE + ANIMAL]
+FAIR_CATEGORICAL = [c for c in CATEGORICAL if c not in ANIMAL]
 MODELS = ("checklist", "logistic", "logistic_fair", "lightgbm")
 MODEL_ES = {"checklist": "Lista de verificacion", "logistic": "Regresion logistica (todas las senales)",
-            "logistic_fair": "Regresion logistica sin antiguedad de cuenta", "lightgbm": "LightGBM (todas las senales)"}
+            "logistic_fair": "Regresion logistica sin antiguedad de cuenta ni datos del animal",
+            "lightgbm": "LightGBM (todas las senales)"}
 
 # Plain-language reasons for the moderator queue (English, as the product UI)
 REASON = {
@@ -86,7 +91,7 @@ def to_model_frame(f: pd.DataFrame) -> pd.DataFrame:
 
 def fair_logistic(seed: int) -> Pipeline:
     pre = ColumnTransformer([("num", StandardScaler(), FAIR_NUMERIC),
-                             ("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL)])
+                             ("cat", OneHotEncoder(handle_unknown="ignore"), FAIR_CATEGORICAL)])
     clf = LogisticRegression(C=0.5, class_weight="balanced", max_iter=2000, random_state=seed)
     return Pipeline([("pre", pre), ("clf", clf)])
 
@@ -105,9 +110,11 @@ def honest_flag_rates(f: pd.DataFrame, score: np.ndarray) -> dict:
     flagged[np.argsort(-score, kind="stable")[:n_top]] = True
     honest = ~f["label_is_fraud"].astype(bool).to_numpy()
     new = f["rescuer_new_account_90d"].astype(bool).to_numpy()
+    ind = (f["rescuer_type"] == "individual").to_numpy()
     def rate(mask):
         return round(float(flagged[mask].mean()), 4) if mask.any() else None
     return {"honest_new_accounts": rate(honest & new), "honest_established": rate(honest & ~new),
+            "honest_individuals": rate(honest & ind), "honest_shelters": rate(honest & ~ind),
             "n_honest_new": int((honest & new).sum())}
 
 
@@ -153,6 +160,7 @@ def reason_text(feature: str, value) -> str:
         "el_photo": lambda: "no photo",
         "rescuer_verified": lambda: "rescuer's identity not verified",
         "payout_initial": lambda: f"donations paid to: {str(v).replace('_', ' ')}",
+        "rescuer_type": lambda: "individual rescuer, not a shelter" if v == "individual" else "registered shelter",
     }
     return texts[feature]() if feature in texts else REASON.get(feature, feature)
 
@@ -170,7 +178,7 @@ def explain(f: pd.DataFrame, seed: int, k_cases: int = 3) -> dict:
     xt = xt.toarray() if hasattr(xt, "toarray") else xt
     names = pre.get_feature_names_out()
     base = [n.split("__", 1)[1] for n in names]
-    orig = [b if b in FAIR_NUMERIC else next(c for c in CATEGORICAL if b.startswith(c + "_")) for b in base]
+    orig = [b if b in FAIR_NUMERIC else next(c for c in FAIR_CATEGORICAL if b.startswith(c + "_")) for b in base]
     contrib = pd.DataFrame(xt * clf.coef_[0], columns=names).T.groupby(orig, sort=False).sum().T
     risk = model.predict_proba(f)[:, 1]
     trust = (100 * (1 - pd.Series(risk).rank(pct=True))).round().astype(int)
@@ -199,6 +207,8 @@ def summarise(runs: list[dict]) -> dict:
         vals = lambda key: [r[model][key] for r in runs]
         fr_new = [r[model]["honest_flag_rates"]["honest_new_accounts"] for r in runs]
         fr_old = [r[model]["honest_flag_rates"]["honest_established"] for r in runs]
+        fr_ind = [r[model]["honest_flag_rates"]["honest_individuals"] for r in runs]
+        fr_sh = [r[model]["honest_flag_rates"]["honest_shelters"] for r in runs]
         types = runs[0][model]["top5_recall_by_type"].keys()
         out[model] = {
             "pr_auc": [round(float(np.mean(vals("pr_auc"))), 3), min(vals("pr_auc")), max(vals("pr_auc"))],
@@ -206,6 +216,8 @@ def summarise(runs: list[dict]) -> dict:
             "top5_recall_by_type": {t: round(float(np.mean([r[model]["top5_recall_by_type"].get(t, np.nan) for r in runs])), 3) for t in types},
             "honest_new_flag_rate": round(float(np.mean(fr_new)), 4),
             "honest_established_flag_rate": round(float(np.mean(fr_old)), 4),
+            "honest_individual_flag_rate": round(float(np.mean(fr_ind)), 4),
+            "honest_shelter_flag_rate": round(float(np.mean(fr_sh)), 4),
         }
     out["lightgbm_beats_logistic_share"] = round(float(np.mean([r["lightgbm"]["pr_auc"] > r["logistic"]["pr_auc"] for r in runs])), 2)
     return out
@@ -215,18 +227,19 @@ def report_es(s: dict, expl: dict, n_seeds: int) -> str:
     lines = ["# PawTrust - calificacion de confianza final", "",
              f"Escenario base, 6% de fraude, seis tipos. {n_seeds} semillas; validacion cruzada agrupada por rescatista. "
              "Promedio y [minimo - maximo].", "",
-             "| Modelo | PR-AUC | Fraude capturado en el 5% | Honestos marcados: cuentas nuevas | Honestos marcados: cuentas establecidas |",
+             "| Modelo | PR-AUC | Fraude capturado en el 5% | Honestos marcados: nuevos / establecidos | Honestos marcados: individuales / refugios |",
              "|---|---|---|---|---|"]
     for m in MODELS:
         r = s[m]
         lines.append(f"| {MODEL_ES[m]} | {r['pr_auc'][0]:.3f} [{r['pr_auc'][1]:.3f} - {r['pr_auc'][2]:.3f}] | "
-                     f"{r['top5_recall']:.0%} | {r['honest_new_flag_rate']:.1%} | {r['honest_established_flag_rate']:.1%} |")
+                     f"{r['top5_recall']:.0%} | {r['honest_new_flag_rate']:.1%} / {r['honest_established_flag_rate']:.1%} | "
+                     f"{r['honest_individual_flag_rate']:.1%} / {r['honest_shelter_flag_rate']:.1%} |")
     lines += ["", f"LightGBM supera a la regresion logistica en el {s['lightgbm_beats_logistic_share']:.0%} de las semillas.", "",
               "Fraude capturado en el 5% revisado, por tipo:", "",
               "| Tipo | " + " | ".join(MODEL_ES[m] for m in MODELS) + " |", "|---|" + "---|" * len(MODELS)]
     for t in s["logistic"]["top5_recall_by_type"]:
         lines.append(f"| {t} | " + " | ".join(f"{s[m]['top5_recall_by_type'][t]:.0%}" for m in MODELS) + " |")
-    lines += ["", "## Modelo elegido: regresion logistica sin antiguedad de cuenta", "",
+    lines += ["", "## Modelo elegido: regresion logistica sin antiguedad de cuenta ni datos del animal", "",
               "Senales con mas peso (promedio del valor absoluto de su aporte):", "", "| Senal | Peso |", "|---|---|"]
     lines += [f"| {k} | {v:.3f} |" for k, v in expl["importance"].items()]
     lines += ["", "Razones que veria el moderador en los casos de mayor riesgo:", ""]
