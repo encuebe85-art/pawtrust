@@ -32,7 +32,7 @@ STATE_NAMES = {
 }
 
 LABEL_COLUMNS = ["label_is_fraud", "label_fraud_type", "label_photo_origin", "label_rescuer_is_new_fraud_account",
-                 "label_sophisticated_signal"]
+                 "label_sophisticated_signal", "label_collusion_scheme", "label_true_severity"]
 
 # Synthetic shelter names: real Malaysian shelters are never named in the simulation
 _NAME_A = ["Paws", "Second Chance", "Happy Tails", "Kind Hearts", "Furry Friends", "Whiskers", "Hope", "Safe Haven",
@@ -179,9 +179,11 @@ def pick_case_animals(sim: Sim, animals: pd.DataFrame) -> pd.DataFrame:
         chosen = pd.concat([injured, extra])
     chosen = chosen.sample(frac=1, random_state=sim.rng.integers(1 << 31)).reset_index(drop=True)
     sev_share = sim.cfg["cases"]["simulated_condition_severe_share"]
+    worsened = sim.cfg["cases"].get("minor_anchor_worsened_share", 0.0)
+    u = sim.rng.random(len(chosen))
     severity = np.where(chosen["Health"] == 3, "severe",
-                np.where(chosen["Health"] == 2, "minor",
-                np.where(sim.rng.random(len(chosen)) < sev_share, "severe", "minor")))
+                np.where(chosen["Health"] == 2, np.where(u < worsened, "severe", "minor"),
+                np.where(u < sev_share, "severe", "minor")))
     chosen["severity"] = severity
     chosen["is_real_injury_anchor"] = chosen["Health"].isin([2, 3])
     return chosen
@@ -205,6 +207,28 @@ def pick_treatment(treatments: pd.DataFrame, severity: str, species: str, rng: n
                       & (treatments["species"].isna() | (treatments["species"] == species))]
     w = opts["weight"].to_numpy(dtype=float)
     return opts.iloc[rng.choice(len(opts), p=w / w.sum())]
+
+
+def collusion_pairs(sim: Sim, fraud_type: np.ndarray, states: np.ndarray, clinics: pd.DataFrame) -> dict[int, int]:
+    """Group the collusion cases of each state into rescuer-clinic pairs.
+
+    Returns case index -> pair number. Each pair repeats its scheme over several cases,
+    which is what makes it visible at the clinic level and invisible case by case.
+    """
+    conf = sim.cfg["fraud"]["types"].get("clinic_collusion", {})
+    idx = np.where(fraud_type == "clinic_collusion")[0]
+    lo, hi = conf.get("cases_per_pair", [4, 10])
+    pair_of, k = {}, 0
+    for state in np.unique(states[idx]):
+        members = [int(i) for i in idx[states[idx] == state]]
+        sim.rng.shuffle(members)
+        while members:
+            size = int(sim.rng.integers(lo, hi + 1))
+            for i in members[:size]:
+                pair_of[i] = k
+            members = members[size:]
+            k += 1
+    return pair_of
 
 
 def direct_to_clinic_share(cfg: dict, goal: float) -> float:
@@ -236,6 +260,14 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
     shelter_pool = big.nlargest(30, "n_profiles")["display_name"].tolist() or ["Paws Shelter"]
     new_rescuers: list[dict] = []
     noise_share = rng.uniform(*cl["honest_noise_share"])
+    # Week 5: colluding rescuer-clinic pairs, and the usual clinic of each honest rescuer
+    pair_of = collusion_pairs(sim, fraud_type, case_animals["State"].to_numpy(), clinics)
+    pairs: dict[int, dict] = {}
+    colluding_clinics: set[str] = set()
+    usual_clinic: dict[str, str] = {}
+    loyalty = cfg["clinics"].get("honest_loyalty", 0.0)
+    col_cfg = fr["types"].get("clinic_collusion", {})
+    sev_ev = cc.get("severity_evidence", {})
 
     case_rows, donation_rows, doc_rows = [], [], []
     photo_owner: list[tuple[str, str, pd.Timestamp]] = []   # (photo_id, rescuer_id, created)
@@ -257,11 +289,34 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         # Sophisticated fraud looks honest in everything except one signal
         soph = ftype == "sophisticated"
         signal = str(rng.choice(fr["types"]["sophisticated"]["single_signal"])) if soph else ""
-        looks_legit = (not is_fraud) or soph
+        collusion, overdiag = ftype == "clinic_collusion", ftype == "overdiagnosis"
+        # Both week-5 schemes look like honest cases in the file and in how donors respond
+        looks_legit = (not is_fraud) or soph or collusion or overdiag
+        scheme = ""
 
         # Rescuer: impersonators always open a fresh account; sophisticated fraud never does;
         # the other types come from fresh accounts with probability new_account_share
-        if ftype == "ngo_impersonation" or (is_fraud and not soph and rng.random() < fr.get("new_account_share", 0.6)):
+        state_clinics = clinics[clinics["state"] == state]
+        pair = None
+        if collusion:
+            pk = pair_of[i]
+            if pk not in pairs:                    # the pair is formed at its first case
+                free = state_clinics[~state_clinics["clinic_id"].isin(colluding_clinics)]
+                cl_row = (free if len(free) else state_clinics).iloc[int(rng.integers(len(free) if len(free) else len(state_clinics)))]
+                colluding_clinics.add(cl_row["clinic_id"])
+                if rng.random() < col_cfg.get("new_account_share", 0.3):
+                    r = new_fraud_rescuer(sim, len(new_rescuers), state, created)
+                    new_rescuers.append(r)
+                    rinfo = (r["rescuer_id"], r["verified"], "individual", True)
+                else:
+                    local = rescuers[rescuers["state"] == state]
+                    rr = local.iloc[int(rng.integers(len(local)))]
+                    rinfo = (rr["rescuer_id"], bool(rr["verified"]), rr["rescuer_type"], False)
+                pairs[pk] = {"clinic": cl_row, "rescuer": rinfo}
+            pair = pairs[pk]
+            rescuer_id, verified, r_type, new_acct = pair["rescuer"]
+        elif ftype == "ngo_impersonation" or (is_fraud and not soph and not overdiag
+                                            and rng.random() < fr.get("new_account_share", 0.6)):
             fake = impersonate(str(rng.choice(shelter_pool)), rng) if ftype == "ngo_impersonation" else None
             r = new_fraud_rescuer(sim, len(new_rescuers), state, created, fake)
             new_rescuers.append(r)
@@ -271,15 +326,41 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             rr = resc_by_id.loc[rescuer_id]
             verified, r_type, new_acct = bool(rr["verified"]), rr["rescuer_type"], False
 
-        # Clinic, treatment, cost
-        state_clinics = clinics[clinics["state"] == state]
-        clinic = state_clinics.iloc[rng.integers(len(state_clinics))]
+        # Clinic: the colluding one, the rescuer's usual vet, or any clinic in the state
+        if pair is not None:
+            clinic = pair["clinic"]
+        elif rescuer_id in usual_clinic and rng.random() < loyalty:
+            clinic = clinics.set_index("clinic_id").loc[usual_clinic[rescuer_id]].copy()
+            clinic["clinic_id"] = usual_clinic[rescuer_id]
+            state = int(clinic["state"])
+        else:
+            clinic = state_clinics.iloc[rng.integers(len(state_clinics))]
+        usual_clinic.setdefault(rescuer_id, clinic["clinic_id"])
+
+        # Treatment and cost. Upcoding declares a severe treatment for a minor problem;
+        # a phantom collusion case declares a severe treatment that is never given.
         species = "dog" if a["Type"] == 1 else "cat"
-        tr = pick_treatment(treatments, a["severity"], species, rng)
+        true_severity = a["severity"]
+        if collusion:
+            scheme = "phantom_treatment" if rng.random() < col_cfg.get("phantom_treatment_share", 0.4) else "inflated_invoice"
+        if overdiag or scheme == "phantom_treatment":
+            true_severity = "minor"
+            tr = pick_treatment(treatments, "severe", species, rng)
+            real_tr = pick_treatment(treatments, "minor", species, rng)
+        else:
+            tr = real_tr = pick_treatment(treatments, true_severity, species, rng)
         desc = a["Description"] if isinstance(a["Description"], str) else ""
-        cost = float(rng.uniform(*tr["range_rm"]) * clinic["price_index"])
-        cost = round(cost, 2)
-        if ftype == "inflated_goal":
+        cost = round(float(rng.uniform(*tr["range_rm"]) * clinic["price_index"]), 2)   # cost of the declared treatment
+        if overdiag:
+            true_cost = round(float(rng.uniform(*real_tr["range_rm"]) * clinic["price_index"]), 2)
+        elif scheme == "phantom_treatment":
+            true_cost = 0.0                         # nothing is done; the clinic bills anyway
+        else:
+            true_cost = cost
+        if collusion:
+            # The clinic bills above its own price list; the goal is set to match that bill
+            goal = cost * rng.uniform(*col_cfg.get("invoice_markup", [1.3, 1.7]))
+        elif ftype == "inflated_goal":
             goal = cost * rng.uniform(*fr["types"]["inflated_goal"]["goal_multiplier"])
         elif signal == "inflated_goal":           # mild inflation, close to an honest margin
             goal = cost * rng.uniform(*fr["types"]["sophisticated"]["goal_multiplier"])
@@ -289,8 +370,13 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
 
         # Payment destination at creation
         # Three observable destinations; a fraudster's account looks like anyone else's personal account
-        if signal == "personal_account" or (
-                is_fraud and not soph and ftype != "account_change" and rng.random() < fr["personal_account_share"]):
+        if collusion and rng.random() < 0.9:
+            dest = "clinic"                        # paying the clinic is what makes collusion look safe
+        elif overdiag:
+            dest = "rescuer_verified_account" if verified else "personal_account"   # the money must reach the rescuer
+        elif signal == "personal_account" or (
+                is_fraud and not soph and not collusion and ftype != "account_change"
+                and rng.random() < fr["personal_account_share"]):
             dest = "personal_account"
         elif rng.random() < direct_to_clinic_share(cfg, goal):
             dest = "clinic"
@@ -319,6 +405,10 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         def p(legit: float, fraud: float) -> bool:
             return bool(rng.random() < (legit if looks_legit else fraud))
         diag_fraud = {"recycled_photo": 0.60, "inflated_goal": 0.80, "account_change": 0.85, "no_closing_docs": 0.50}.get(ftype, 0.9)
+        # Imaging or vet notes that support a severe treatment (always true for a minor one)
+        ev_p = sev_ev.get("legit", 1.0) if not is_fraud else sev_ev.get(ftype, sev_ev.get("other_fraud", 1.0))
+        if soph:
+            ev_p = sev_ev.get("legit", 1.0)
         el = {
             "el_photo": has_photo,
             "el_identity_match": p(0.97, 0.70 if ftype == "recycled_photo" else 0.85),
@@ -327,6 +417,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             "el_treatment_quote": p(0.90, 0.70),
             "el_safe_destination": dest in ("clinic", "rescuer_verified_account"),
         }
+        severity_evidence = True if tr["severity"] == "minor" else bool(rng.random() < ev_p)
 
         # Donations
         funded = rng.uniform(*(dc["funded_share_legit"] if looks_legit else dc["funded_share_fraud"]))
@@ -389,7 +480,14 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             delay = commitment + rng.uniform(3, 30)        # closes late
         close_ts = camp_end + pd.Timedelta(days=float(delay))
         closed = all(present.values())
-        invoice_amount = round(cost, 2)
+        if collusion:
+            invoice_amount = raised                # the bill always matches what was raised
+        elif overdiag and closed:
+            invoice_amount = cost                  # a forged invoice for the declared treatment
+        elif (not is_fraud) and dest == "clinic" and rng.random() < cl.get("clinic_invoices_received_share", 0.0):
+            invoice_amount = raised                # honest look-alike: the clinic bills the money it received
+        else:
+            invoice_amount = round(true_cost if overdiag else cost, 2)
         stops_updates = ftype == "no_closing_docs" or signal == "no_closing"
         n_followups = 0 if stops_updates else int(rng.poisson(2.5 if looks_legit else 0.8))
         name_on_invoice_match = not (ftype == "recycled_photo" and rng.random() < 0.5)
@@ -413,10 +511,13 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             "rescuer_id": rescuer_id, "rescuer_type": r_type, "rescuer_verified": verified,
             "pet_id": a["PetID"], "species": species, "pet_name": a["Name"] if isinstance(a["Name"], str) else "",
             "age_months": int(a["Age"]), "state": state, "state_name": STATE_NAMES.get(state, str(state)),
-            "is_real_injury_anchor": bool(a["is_real_injury_anchor"]), "severity": a["severity"],
+            "is_real_injury_anchor": bool(a["is_real_injury_anchor"]), "severity": tr["severity"],
             "treatment": tr["name"], "treatment_low_rm": tr["range_rm"][0], "treatment_high_rm": tr["range_rm"][1],
             "clinic_id": clinic["clinic_id"], "clinic_price_index": clinic["price_index"],
-            "true_cost_rm": cost, "goal_rm": goal, "raised_rm": raised,
+            "true_cost_rm": true_cost, "goal_rm": goal, "raised_rm": raised,
+            "profile_health": int(a["Health"]), "treatment_severity": tr["severity"],
+            "el_severity_evidence": severity_evidence,
+            "invoice_rm": invoice_amount if present["clinic_invoice"] else None,
             "payout_initial": dest, "payout_changed": payout_changed, "payout_change_day": payout_change_day,
             "photo_id": photo_id, "testimony_text": desc, **el,
             "commitment_days": commitment, "n_followups": n_followups,
@@ -425,6 +526,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             "label_is_fraud": is_fraud, "label_fraud_type": ftype or "none",
             "label_photo_origin": photo_origin, "label_rescuer_is_new_fraud_account": new_acct,
             "label_sophisticated_signal": signal or "none",
+            "label_collusion_scheme": scheme or "none", "label_true_severity": true_severity,
         })
 
     cases = pd.DataFrame(case_rows)
@@ -442,6 +544,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
     if new_rescuers:
         rescuers = pd.concat([rescuers, pd.DataFrame(new_rescuers)], ignore_index=True)
     rescuers["state_name"] = rescuers["state"].map(STATE_NAMES)
+    clinics["label_is_colluding"] = clinics["clinic_id"].isin(colluding_clinics)
 
     return {
         "rescuers": rescuers, "clinics": clinics, "cases": cases,

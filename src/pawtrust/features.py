@@ -24,8 +24,15 @@ NUMERIC = [
     "photo_seen_other_rescuer", "case_file_completeness",
     "payout_changed_by_asof", "donations_asof", "raised_share_asof", "age_months",
     "name_lookalike_shelter",
+    # Week 5: clinic patterns, from the clinic's earlier closed cases only
+    "clinic_prior_closed", "clinic_invoice_vs_pricelist", "clinic_invoice_equals_raised",
+    "clinic_rescuer_concentration",
+    "pair_prior_closed", "pair_invoice_vs_pricelist", "pair_invoice_equals_raised",
 ]
-BOOLEAN = ELEMENTS + ["rescuer_verified", "rescuer_new_account_90d"]
+BOOLEAN = ELEMENTS + ["rescuer_verified", "rescuer_new_account_90d",
+                      # Week 5: diagnosis against evidence
+                      "el_severity_evidence", "profile_minor_declared_severe"]
+SHRINK = 3   # pseudo-cases that pull a clinic with little history towards "normal"
 CATEGORICAL = ["payout_initial", "rescuer_type", "severity", "species"]
 
 
@@ -68,6 +75,13 @@ def build_features(tables: dict[str, pd.DataFrame], asof_days: int = 7) -> pd.Da
 
     c["case_file_completeness"] = c[ELEMENTS].astype(float).mean(axis=1)
 
+    # Diagnosis against evidence: the real Adoption profile says "minor injury" but a severe
+    # treatment is declared, and whether imaging or vet notes support a severe treatment
+    c["profile_minor_declared_severe"] = (c["profile_health"] == 2) & (c["treatment_severity"] == "severe")
+    c["el_severity_evidence"] = c["el_severity_evidence"].astype(bool)
+
+    c = c.join(clinic_signals(c, asof_days))
+
     # Payout change seen only if it happened before the as-of point
     c["payout_changed_by_asof"] = (c["payout_changed"] & (c["payout_change_day"].fillna(1e9) <= asof_days)).astype(int)
 
@@ -85,6 +99,50 @@ def build_features(tables: dict[str, pd.DataFrame], asof_days: int = 7) -> pd.Da
     keep = ["case_id", "rescuer_id", "created_ts", "asof_ts"] + NUMERIC + BOOLEAN + CATEGORICAL + \
            ["label_is_fraud", "label_fraud_type"]
     return c[keep]
+
+
+def clinic_signals(c: pd.DataFrame, asof_days: int = 7) -> pd.DataFrame:
+    """What a clinic's history says at each case's as-of point, with no look-ahead.
+
+    A colluding case looks perfect on its own; the pattern shows only across the clinic's
+    cases. Only earlier cases count, and only those closed before the as-of point give an
+    invoice. Each rate is shrunk towards normal so a clinic with two cases is not judged.
+
+    - clinic_invoice_vs_pricelist: what the clinic billed against its own price list
+      (geometric mean, 1.0 = bills what its prices say)
+    - clinic_invoice_equals_raised: share of its invoices that equal exactly what was raised
+    - clinic_rescuer_concentration: share of the clinic's earlier cases that came from this rescuer
+    - pair_*: the same two rates over this rescuer's earlier closed cases at this clinic only
+      (vendor analytics by buyer and vendor: collusion lives in a pair, not in a whole clinic)
+    """
+    asof = c["created_ts"] + pd.Timedelta(days=asof_days)
+    mid = (c["treatment_low_rm"] + c["treatment_high_rm"]) / 2 * c["clinic_price_index"]
+    inv = pd.to_numeric(c["invoice_rm"], errors="coerce")
+    log_ratio = np.log((inv / mid).where(inv > 0))
+    equal = ((c["raised_rm"] - inv).abs() <= 0.005 * inv).where(inv.notna())
+    out = pd.DataFrame(index=c.index, columns=["clinic_prior_closed", "clinic_invoice_vs_pricelist",
+                                               "clinic_invoice_equals_raised", "clinic_rescuer_concentration",
+                                               "pair_prior_closed", "pair_invoice_vs_pricelist",
+                                               "pair_invoice_equals_raised"],
+                       dtype=float)
+    for _, g in c.groupby("clinic_id", sort=False):
+        idx = g.index.to_numpy()
+        created, closed = g["created_ts"].to_numpy(), g["closed_ts"].to_numpy()
+        lr, eq, resc = log_ratio.loc[idx].to_numpy(), equal.loc[idx].to_numpy(dtype=float), g["rescuer_id"].to_numpy()
+        for j, i in enumerate(idx):
+            earlier = created < created[j]
+            done = earlier & ~pd.isna(closed) & (closed < asof.loc[i].to_datetime64()) & ~np.isnan(lr)
+            n_done = int(done.sum())
+            out.at[i, "clinic_prior_closed"] = n_done
+            out.at[i, "clinic_invoice_vs_pricelist"] = float(np.exp(lr[done].sum() / (n_done + SHRINK)))
+            out.at[i, "clinic_invoice_equals_raised"] = float(np.nansum(eq[done]) / (n_done + SHRINK))
+            out.at[i, "clinic_rescuer_concentration"] = float((resc[earlier] == resc[j]).sum() / (earlier.sum() + SHRINK))
+            mine = done & (resc == resc[j])
+            n_mine = int(mine.sum())
+            out.at[i, "pair_prior_closed"] = n_mine
+            out.at[i, "pair_invoice_vs_pricelist"] = float(np.exp(lr[mine].sum() / (n_mine + SHRINK)))
+            out.at[i, "pair_invoice_equals_raised"] = float(np.nansum(eq[mine]) / (n_mine + SHRINK))
+    return out
 
 
 def name_lookalike(rescuers: pd.DataFrame) -> pd.Series:
@@ -120,6 +178,10 @@ def moderator_rules(f: pd.DataFrame) -> pd.Series:
         "identity_mismatch": f["el_identity_match"] == 0,
         "open_past_cases": f["rescuer_prior_open"] >= 2,
         "name_copies_a_shelter": (f["name_lookalike_shelter"] >= 0.85) & (f["rescuer_new_account_90d"] == 1),
+        # Week 5
+        "clinic_bills_this_rescuer_what_was_raised": f["pair_invoice_equals_raised"] >= 0.4,
+        "severe_treatment_without_evidence": f["el_severity_evidence"] == 0,
+        "profile_says_minor_injury": f["profile_minor_declared_severe"] == 1,
     })
     # Small tie-breaker so equal scores rank by goal excess
     return flags.sum(axis=1) + 0.01 * f["goal_vs_clinic_high"].clip(upper=5)

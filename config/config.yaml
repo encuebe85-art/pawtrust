@@ -18,6 +18,13 @@ cases:
   honest_margin: [0.00, 0.15]     # goal = cost x (1 + margin); source: assumption
   goal_rounding_rm: 10
   testimony_min_chars: 30         # real Adoption description counts as a testimony from this length; source: v0
+  minor_anchor_worsened_share: 0.10   # honest animals listed with a minor injury that need a severe treatment anyway
+                                      # (the profile is filled in at listing; conditions worsen); source: assumption
+  severity_evidence:              # imaging or vet notes that support a severe treatment, at creation; source: assumption
+    legit: 0.85
+    overdiagnosis: 0.30           # the rescuer cannot produce an X-ray of a fracture that does not exist
+    clinic_collusion: 0.95        # a colluding clinic supplies whatever paperwork is needed
+    other_fraud: 0.70
 
 rescuers:
   shelter_min_profiles: 10        # 10+ profiles in Adoption = shelter, else individual; source: assumption
@@ -32,6 +39,8 @@ clinics:
   per_state_base: 3               # clinics per state, plus extra in proportion to cases; source: assumption
   price_index_sigma: 0.25         # lognormal around 1.0, clipped to [0.6, 1.8]; source: assumption, Malaysia has no vet fee control
   price_index_clip: [0.6, 1.8]
+  honest_loyalty: 0.60            # chance an honest rescuer goes back to the clinic it used before; source: assumption
+                                  # (real rescuers have a usual vet, so a rescuer-clinic pair alone is not suspicious)
 
 # Treatment catalogue in RM, before the clinic price index.
 # weight = how often it is chosen within its severity; species limits it to dogs or cats.
@@ -70,11 +79,13 @@ closing:
   commitment_days: [14, 30]       # days after campaign end promised in the rescuer statement
   close_delay_days_mean: 10       # legitimate cases close this many days after campaign end on average
   honest_noise_share: [0.10, 0.15]   # legit cases that close late or miss one proof; source: assumption
+  clinic_invoices_received_share: 0.15   # honest cases paid straight to the clinic whose invoice equals what the clinic
+                                         # received (it bills the money in hand and credits the rest); source: assumption
 
 fraud:
   base_rate: 0.06                 # exact share of cases made fraudulent (6% of 3,000 = 180); also report 0.02 and 0.10; source: assumption
   sensitivity_rates: [0.02, 0.10]
-  # Minimal version: four types. The other two stay off until week 2.
+  # Eight types. Turn clinic_collusion and overdiagnosis off (enabled: false) to reproduce week 4.
   types:
     recycled_photo:   {enabled: true, weight: 0.20}
     inflated_goal:    {enabled: true, weight: 0.25, goal_multiplier: [2.0, 4.0]}
@@ -85,6 +96,13 @@ fraud:
     # An existing, verified rescuer whose case looks legitimate in every way but one signal
     sophisticated:    {enabled: true, weight: 0.10, goal_multiplier: [1.3, 1.6],
                        single_signal: [inflated_goal, recycled_photo, personal_account, no_closing]}
+    # Week 5. A rescuer and a clinic act together: the clinic bills more than its price list, or bills a
+    # treatment that never happened, and the invoice matches whatever was raised. Each case looks perfect.
+    clinic_collusion: {enabled: true, weight: 0.10, cases_per_pair: [4, 10], invoice_markup: [1.3, 1.7],
+                       phantom_treatment_share: 0.40, new_account_share: 0.30}
+    # Week 5. Upcoding: the animal has a minor problem and a severe treatment is declared. The goal sits inside
+    # the declared treatment's range, so the goal check does not see it. The rescuer acts alone.
+    overdiagnosis:    {enabled: true, weight: 0.10}
   personal_account_share: 0.85    # fraud cases that route money to a personal account; source: assumption
   new_account_share: 0.60         # fraud cases run from a fresh account (rest from existing rescuers); source: assumption
   surplus_declared_share:         # cases with surplus that declare it to the general fund; source: assumption
@@ -97,6 +115,8 @@ fraud:
     no_closing_docs: 0.0
     ngo_impersonation: 0.15
     sophisticated: 0.85           # closes like an honest case unless its one signal is no_closing
+    clinic_collusion: 0.95        # the clinic provides every proof
+    overdiagnosis: 0.30           # only if the rescuer fakes the invoice too
   partial_proof_share: 0.30       # if a fraud case does not close, chance each proof is uploaded anyway; source: assumption
 
 paths:

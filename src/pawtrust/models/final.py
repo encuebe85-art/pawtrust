@@ -67,6 +67,15 @@ REASON = {
     "raised_share_asof": "share of the goal raised in the first week",
     "age_months": "age of the animal",
     "name_lookalike_shelter": "name resembles an established shelter",
+    "clinic_prior_closed": "clinic's earlier closed cases",
+    "clinic_invoice_vs_pricelist": "what the clinic billed against its own price list",
+    "clinic_invoice_equals_raised": "clinic's invoices that equal exactly what was raised",
+    "clinic_rescuer_concentration": "share of the clinic's cases that come from this rescuer",
+    "pair_prior_closed": "earlier closed cases of this rescuer at this clinic",
+    "pair_invoice_vs_pricelist": "what this clinic billed this rescuer against its price list",
+    "pair_invoice_equals_raised": "this clinic's invoices to this rescuer that equal what was raised",
+    "el_severity_evidence": "imaging or vet notes support the declared treatment",
+    "profile_minor_declared_severe": "animal listed with a minor injury, severe treatment declared",
     "el_photo": "photo provided",
     "el_identity_match": "animal matches the clinic's records",
     "el_testimony": "rescuer statement provided",
@@ -149,6 +158,13 @@ def reason_text(feature: str, value) -> str:
         "case_file_completeness": lambda: f"case file only {v:.0%} complete",
         "payout_changed_by_asof": lambda: "payout account changed during the campaign",
         "name_lookalike_shelter": lambda: f"name {v:.0%} similar to an established shelter",
+        "clinic_invoice_vs_pricelist": lambda: f"this clinic has billed {v:.1f} times its own price list",
+        "clinic_invoice_equals_raised": lambda: f"{v:.0%} of this clinic's invoices equal exactly what was raised",
+        "clinic_rescuer_concentration": lambda: f"{v:.0%} of this clinic's cases come from this rescuer",
+        "pair_invoice_vs_pricelist": lambda: f"this clinic has billed this rescuer {v:.1f} times its price list",
+        "pair_invoice_equals_raised": lambda: f"{v:.0%} of this clinic's invoices to this rescuer equal exactly what was raised",
+        "el_severity_evidence": lambda: "no imaging or vet notes for a severe treatment",
+        "profile_minor_declared_severe": lambda: "listed with a minor injury, but a severe treatment is declared",
         "rescuer_prior_open": lambda: f"{int(v)} earlier cases still open",
         "rescuer_prior_closed": lambda: "no earlier case closed with full proof" if v == 0 else f"{int(v)} earlier cases closed",
         "raised_share_asof": lambda: f"{v:.0%} of the goal raised in the first week",
@@ -225,7 +241,7 @@ def summarise(runs: list[dict]) -> dict:
 
 def report_es(s: dict, expl: dict, n_seeds: int) -> str:
     lines = ["# PawTrust - calificacion de confianza final", "",
-             f"Escenario base, 6% de fraude, seis tipos. {n_seeds} semillas; validacion cruzada agrupada por rescatista. "
+             f"Escenario base, 6% de fraude, {len(s['logistic']['top5_recall_by_type'])} tipos. {n_seeds} semillas; validacion cruzada agrupada por rescatista. "
              "Promedio y [minimo - maximo].", "",
              "| Modelo | PR-AUC | Fraude capturado en el 5% | Honestos marcados: nuevos / establecidos | Honestos marcados: individuales / refugios |",
              "|---|---|---|---|---|"]
