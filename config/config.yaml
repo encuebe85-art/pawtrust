@@ -61,6 +61,12 @@ payment:
     - {max_goal_rm: 500,   share: 0.60}
     - {max_goal_rm: 2000,  share: 0.70}
     - {max_goal_rm: null,  share: 0.90}
+  honest_change_share: 0.03       # honest campaigns that legitimately change the payout account mid-campaign
+                                  # (closed bank account, clinic asks for another); they move to a safe destination;
+                                  # source: assumption
+  freeze:                         # week 5 control: the payout account is fixed while the campaign is live; a change
+    verification_days: 2          # pauses donations until a moderator verifies the new account; source: assumption
+    fraud_passes_verification: 0.10   # a fraudster's new personal account rarely passes; source: assumption
 
 donations:
   median_rm: 30                   # source: assumption (conservative)

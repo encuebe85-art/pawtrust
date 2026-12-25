@@ -1,0 +1,91 @@
+{
+  "moments": {
+    "day0": {
+      "pr_auc": [
+        0.628,
+        0.552,
+        0.659
+      ],
+      "top5_recall": 0.534,
+      "by_type": {
+        "account_change": 0.096,
+        "clinic_collusion": 0.42,
+        "inflated_goal": 0.776,
+        "ngo_impersonation": 0.954,
+        "no_closing_docs": 0.39,
+        "overdiagnosis": 0.243,
+        "recycled_photo": 0.853,
+        "sophisticated": 0.273
+      }
+    },
+    "day7": {
+      "pr_auc": [
+        0.638,
+        0.58,
+        0.66
+      ],
+      "top5_recall": 0.537,
+      "by_type": {
+        "account_change": 0.223,
+        "clinic_collusion": 0.409,
+        "inflated_goal": 0.745,
+        "ngo_impersonation": 0.894,
+        "no_closing_docs": 0.383,
+        "overdiagnosis": 0.225,
+        "recycled_photo": 0.853,
+        "sophisticated": 0.273
+      }
+    },
+    "closing": {
+      "pr_auc": [
+        0.774,
+        0.722,
+        0.809
+      ],
+      "top5_recall": 0.646,
+      "by_type": {
+        "account_change": 0.551,
+        "clinic_collusion": 0.422,
+        "inflated_goal": 0.872,
+        "ngo_impersonation": 0.821,
+        "no_closing_docs": 0.622,
+        "overdiagnosis": 0.296,
+        "recycled_photo": 0.901,
+        "sophisticated": 0.25
+      }
+    }
+  },
+  "any": {
+    "recall": 0.694,
+    "by_type": {
+      "account_change": 0.589,
+      "clinic_collusion": 0.493,
+      "inflated_goal": 0.907,
+      "ngo_impersonation": 0.954,
+      "no_closing_docs": 0.655,
+      "overdiagnosis": 0.367,
+      "recycled_photo": 0.922,
+      "sophisticated": 0.283
+    },
+    "honest": 0.0302
+  },
+  "money": {
+    "protected_share": 0.6,
+    "fraud_money_per_run": 215873.0
+  },
+  "first_moment": {
+    "day0": 96.2,
+    "day7": 5.8,
+    "closing": 23.0
+  },
+  "n_fraud": 180.0,
+  "freeze": {
+    "fraud_cases": 22.2,
+    "diverted_without": 2807.4,
+    "diverted_with": 183.6,
+    "honest_changes": 85.8,
+    "honest_paused_rm": 4595.2,
+    "honest_total_rm": 2484587.0,
+    "account_change_total_rm": 16632.6
+  }
+}

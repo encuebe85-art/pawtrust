@@ -382,10 +382,17 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             dest = "clinic"
         else:
             dest = "rescuer_verified_account" if verified else "personal_account"
-        payout_changed, payout_change_day = False, None
+        payout_changed, payout_change_day, new_dest = False, None, None
         if ftype == "account_change":
             payout_changed = True
             payout_change_day = int(rng.integers(2, max(3, duration - 2)))
+            new_dest = "personal_account"
+        elif (not is_fraud) and rng.random() < cfg["payment"].get("honest_change_share", 0.0):
+            # Honest change: a closed bank account, or the clinic asks to be paid elsewhere
+            payout_changed = True
+            payout_change_day = int(rng.integers(2, max(3, duration - 2)))
+            new_dest = "clinic" if dest == "clinic" or rng.random() < 0.5 else (
+                "rescuer_verified_account" if verified else "personal_account")
 
         # Photo: own new photo, or a photo reused from another rescuer's earlier case
         photo_origin = "own"
@@ -431,7 +438,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             device_counter_choice = int(rng.integers(dc["n_devices_pool"]))
             to_dest = dest
             if payout_changed and t >= payout_change_day:
-                to_dest = "personal_account"
+                to_dest = new_dest
             donation_rows.append({
                 "donation_id": f"D{len(donation_rows):07d}", "case_id": case_id, "ts": ts,
                 "amount_rm": amt, "device_id": f"DV{device_counter_choice:06d}",
@@ -519,6 +526,7 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
             "el_severity_evidence": severity_evidence,
             "invoice_rm": invoice_amount if present["clinic_invoice"] else None,
             "payout_initial": dest, "payout_changed": payout_changed, "payout_change_day": payout_change_day,
+            "payout_new_dest": new_dest,
             "photo_id": photo_id, "testimony_text": desc, **el,
             "commitment_days": commitment, "n_followups": n_followups,
             "closed": closed, "closed_ts": close_ts if closed else pd.NaT,
