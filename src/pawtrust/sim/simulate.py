@@ -156,8 +156,11 @@ def new_fraud_rescuer(sim: Sim, idx: int, state: int, created: pd.Timestamp, dis
 def build_clinics(sim: Sim, case_states: pd.Series) -> pd.DataFrame:
     c = sim.cfg["clinics"]
     rows, k = [], 0
-    counts = case_states.value_counts()
-    for state, n_cases in counts.items():
+    # Most cases first; ties keep the order in which states first appear. Spelled out because
+    # pandas versions break value_counts ties differently, which would change every clinic id.
+    first_seen = list(pd.unique(case_states))
+    n_by_state = case_states.value_counts().to_dict()
+    for state, n_cases in sorted(((st, n_by_state[st]) for st in first_seen), key=lambda x: -x[1]):
         n_clinics = c["per_state_base"] + int(n_cases // 100)
         for _ in range(n_clinics):
             pi = float(np.clip(sim.rng.lognormal(0, c["price_index_sigma"]), *c["price_index_clip"]))
