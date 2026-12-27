@@ -27,7 +27,10 @@ def find_inputs(root: str | Path = "/kaggle/input") -> dict[str, Path | None]:
     """Locate PetFinder Adoption train.csv and the Pawpularity photo folder under root."""
     root = Path(root)
     adoption, pawpularity = None, None
-    for csv in sorted(root.rglob("train.csv")):
+    # Only the first few folder levels: a full recursive walk would visit every photo
+    # and metadata file (over 100,000 on Kaggle) and take minutes.
+    found = [p for depth in range(1, 5) for p in root.glob("/".join(["*"] * depth) + "/train.csv")]
+    for csv in sorted(found):
         head = _header(csv)
         if adoption is None and "RescuerID" in head and "PetID" in head:
             adoption = csv
