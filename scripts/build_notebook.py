@@ -49,8 +49,11 @@ from pathlib import Path
 
 REPO_URL = "https://github.com/encuebe85-art/pawtrust.git"
 ON_KAGGLE = Path("/kaggle/input").is_dir()
-WORK = Path("/kaggle/working/pawtrust") if ON_KAGGLE else Path(os.environ.get("PAWTRUST_WORK", "pawtrust_nb")).resolve()
+# On Kaggle the code goes to /kaggle/temp, which is not kept as output; only the metrics are kept
+WORK = Path("/kaggle/temp/pawtrust") if ON_KAGGLE else Path(os.environ.get("PAWTRUST_WORK", "pawtrust_nb")).resolve()
+WORK.parent.mkdir(parents=True, exist_ok=True)
 if ON_KAGGLE and WORK.is_dir():
+    os.chdir(WORK.parent)                                     # step out before deleting the old copy
     subprocess.run(["rm", "-rf", str(WORK)], check=True)     # always run the latest code from GitHub
 if not WORK.is_dir():
     subprocess.run(["git", "clone", "--depth", "1", REPO_URL, str(WORK)], check=True)
@@ -76,7 +79,7 @@ INPUT_ROOT = Path(os.environ.get("PAWTRUST_INPUT", "/kaggle/input"))
 inputs = pk.find_inputs(INPUT_ROOT) if INPUT_ROOT.is_dir() else {"adoption_csv": None, "pawpularity_photos": None}
 CONFIG = pk.write_config("config/config.yaml", inputs["adoption_csv"], "config/kaggle.yaml")
 SEEDS = int(os.environ.get("PAWTRUST_SEEDS", 3))     # 5 in the repository results; 3 keeps this notebook short
-OUT = Path("results_kaggle")
+OUT = Path("/kaggle/working/results_kaggle") if ON_KAGGLE else WORK / "results_kaggle"   # the notebook's only output
 print("Adoption data:", inputs["adoption_csv"] or "NOT FOUND - add the PetFinder.my Adoption Prediction data")
 print("Pawpularity photos:", inputs["pawpularity_photos"] or "not found - the photo section will be skipped")
 
