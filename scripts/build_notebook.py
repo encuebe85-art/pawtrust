@@ -50,6 +50,8 @@ from pathlib import Path
 REPO_URL = "https://github.com/encuebe85-art/pawtrust.git"
 ON_KAGGLE = Path("/kaggle/input").is_dir()
 WORK = Path("/kaggle/working/pawtrust") if ON_KAGGLE else Path(os.environ.get("PAWTRUST_WORK", "pawtrust_nb")).resolve()
+if ON_KAGGLE and WORK.is_dir():
+    subprocess.run(["rm", "-rf", str(WORK)], check=True)     # always run the latest code from GitHub
 if not WORK.is_dir():
     subprocess.run(["git", "clone", "--depth", "1", REPO_URL, str(WORK)], check=True)
 os.chdir(WORK)
