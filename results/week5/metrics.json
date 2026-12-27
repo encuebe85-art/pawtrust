@@ -1,34 +1,34 @@
 {
   "A0": {
     "pr_auc": [
-      0.723,
-      0.675,
-      0.75
+      0.696,
+      0.677,
+      0.734
     ],
-    "checklist_pr_auc": 0.678,
-    "top5_recall": 0.615,
+    "checklist_pr_auc": 0.649,
+    "top5_recall": 0.588,
     "prevalence": 0.06,
     "by_type": {
-      "account_change": 0.212,
-      "inflated_goal": 0.801,
-      "ngo_impersonation": 0.906,
-      "no_closing_docs": 0.459,
-      "recycled_photo": 0.841,
-      "sophisticated": 0.285
+      "account_change": 0.121,
+      "inflated_goal": 0.793,
+      "ngo_impersonation": 0.921,
+      "no_closing_docs": 0.453,
+      "recycled_photo": 0.791,
+      "sophisticated": 0.249
     },
-    "honest_new": 0.0217,
-    "honest_established": 0.0133,
-    "honest_individuals": 0.0201,
-    "honest_shelters": 0.0036,
+    "honest_new": 0.0284,
+    "honest_established": 0.0147,
+    "honest_individuals": 0.0231,
+    "honest_shelters": 0.0034,
     "controls": {
       "pair_alert": {
         "target_caught": NaN,
-        "honest_hit": 2.0,
+        "honest_hit": 1.4,
         "honest_n": 2820
       },
       "imaging_hold": {
         "target_caught": NaN,
-        "honest_hit": 75.2,
+        "honest_hit": 77.8,
         "honest_n": 2820
       },
       "profile_check": {
@@ -40,34 +40,34 @@
   },
   "A": {
     "pr_auc": [
-      0.715,
-      0.659,
-      0.742
+      0.684,
+      0.654,
+      0.715
     ],
-    "checklist_pr_auc": 0.678,
-    "top5_recall": 0.609,
+    "checklist_pr_auc": 0.649,
+    "top5_recall": 0.577,
     "prevalence": 0.06,
     "by_type": {
-      "account_change": 0.205,
-      "inflated_goal": 0.789,
-      "ngo_impersonation": 0.899,
-      "no_closing_docs": 0.446,
-      "recycled_photo": 0.84,
-      "sophisticated": 0.299
+      "account_change": 0.098,
+      "inflated_goal": 0.776,
+      "ngo_impersonation": 0.927,
+      "no_closing_docs": 0.422,
+      "recycled_photo": 0.803,
+      "sophisticated": 0.24
     },
-    "honest_new": 0.0224,
-    "honest_established": 0.0137,
-    "honest_individuals": 0.0204,
-    "honest_shelters": 0.0043,
+    "honest_new": 0.0243,
+    "honest_established": 0.0157,
+    "honest_individuals": 0.0223,
+    "honest_shelters": 0.0066,
     "controls": {
       "pair_alert": {
         "target_caught": NaN,
-        "honest_hit": 2.0,
+        "honest_hit": 1.4,
         "honest_n": 2820
       },
       "imaging_hold": {
         "target_caught": NaN,
-        "honest_hit": 75.2,
+        "honest_hit": 77.8,
         "honest_n": 2820
       },
       "profile_check": {
@@ -79,36 +79,36 @@
   },
   "B": {
     "pr_auc": [
-      0.607,
-      0.547,
-      0.637
+      0.597,
+      0.538,
+      0.653
     ],
-    "checklist_pr_auc": 0.618,
-    "top5_recall": 0.519,
+    "checklist_pr_auc": 0.608,
+    "top5_recall": 0.517,
     "prevalence": 0.06,
     "by_type": {
-      "account_change": 0.255,
-      "clinic_collusion": 0.07,
+      "account_change": 0.169,
+      "clinic_collusion": 0.046,
       "inflated_goal": 0.834,
-      "ngo_impersonation": 0.942,
-      "no_closing_docs": 0.433,
-      "overdiagnosis": 0.094,
-      "recycled_photo": 0.839,
-      "sophisticated": 0.263
+      "ngo_impersonation": 0.91,
+      "no_closing_docs": 0.495,
+      "overdiagnosis": 0.08,
+      "recycled_photo": 0.837,
+      "sophisticated": 0.319
     },
-    "honest_new": 0.0223,
+    "honest_new": 0.0239,
     "honest_established": 0.0199,
-    "honest_individuals": 0.0302,
-    "honest_shelters": 0.0034,
+    "honest_individuals": 0.0289,
+    "honest_shelters": 0.0058,
     "controls": {
       "pair_alert": {
-        "target_caught": 0.41,
-        "honest_hit": 3.0,
+        "target_caught": 0.42,
+        "honest_hit": 4.4,
         "honest_n": 2820
       },
       "imaging_hold": {
-        "target_caught": 0.743,
-        "honest_hit": 83.0,
+        "target_caught": 0.758,
+        "honest_hit": 79.4,
         "honest_n": 2820
       },
       "profile_check": {
@@ -120,36 +120,36 @@
   },
   "C": {
     "pr_auc": [
-      0.638,
-      0.58,
-      0.66
+      0.627,
+      0.602,
+      0.663
     ],
-    "checklist_pr_auc": 0.618,
-    "top5_recall": 0.537,
+    "checklist_pr_auc": 0.608,
+    "top5_recall": 0.534,
     "prevalence": 0.06,
     "by_type": {
-      "account_change": 0.223,
-      "clinic_collusion": 0.409,
-      "inflated_goal": 0.745,
-      "ngo_impersonation": 0.894,
-      "no_closing_docs": 0.383,
-      "overdiagnosis": 0.225,
-      "recycled_photo": 0.853,
-      "sophisticated": 0.273
+      "account_change": 0.165,
+      "clinic_collusion": 0.366,
+      "inflated_goal": 0.777,
+      "ngo_impersonation": 0.911,
+      "no_closing_docs": 0.396,
+      "overdiagnosis": 0.22,
+      "recycled_photo": 0.818,
+      "sophisticated": 0.358
     },
-    "honest_new": 0.0196,
+    "honest_new": 0.0211,
     "honest_established": 0.0189,
-    "honest_individuals": 0.026,
-    "honest_shelters": 0.0073,
+    "honest_individuals": 0.0274,
+    "honest_shelters": 0.0054,
     "controls": {
       "pair_alert": {
-        "target_caught": 0.41,
-        "honest_hit": 3.0,
+        "target_caught": 0.42,
+        "honest_hit": 4.4,
         "honest_n": 2820
       },
       "imaging_hold": {
-        "target_caught": 0.743,
-        "honest_hit": 83.0,
+        "target_caught": 0.758,
+        "honest_hit": 79.4,
         "honest_n": 2820
       },
       "profile_check": {

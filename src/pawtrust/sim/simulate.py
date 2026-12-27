@@ -431,9 +431,20 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
         target = goal * funded
         raised, k = 0.0, 0
         mu = np.log(dc["median_rm"])
+        viral = rng.random() < dc.get("viral_case_share", 0.0)
+        viral_left = int(rng.integers(*dc.get("viral_burst_size", [20, 80]))) if viral else 0
+        viral_start = float(rng.uniform(0.5, min(5.0, duration - 1))) if viral else 0.0
         while raised < target and k < 2000:
-            amt = float(np.clip(round(rng.lognormal(mu, dc["sigma_log"]), 0), 5, 5000))
-            t = min(rng.exponential(dc["decay_days"]), duration - 0.01)
+            if rng.random() < dc.get("honest_small_share", 0.0):
+                amt = float(rng.integers(1, 6))        # RM1-5 from an e-wallet
+            else:
+                amt = float(np.clip(round(rng.lognormal(mu, dc["sigma_log"]), 0), 5, 5000))
+            in_rush = viral_left > 0
+            if in_rush:                               # a rush of real donors after the campaign is shared
+                t = viral_start + rng.uniform(0, dc.get("viral_burst_hours", 2) / 24)
+                viral_left -= 1
+            else:
+                t = min(rng.exponential(dc["decay_days"]), duration - 0.01)
             ts = created + pd.Timedelta(days=float(t))
             device_counter_choice = int(rng.integers(dc["n_devices_pool"]))
             to_dest = dest
@@ -443,26 +454,31 @@ def simulate(cfg: dict, base_dir: Path = Path(".")) -> dict[str, pd.DataFrame]:
                 "donation_id": f"D{len(donation_rows):07d}", "case_id": case_id, "ts": ts,
                 "amount_rm": amt, "device_id": f"DV{device_counter_choice:06d}",
                 "network_id": f"N{int(rng.integers(dc['n_devices_pool'] // 4)):05d}",
-                "paid_to": to_dest, "status": "approved", "label_is_bot": False,
+                "paid_to": to_dest, "label_is_bot": False, "label_viral_rush": in_rush,
+                "status": "declined" if rng.random() < dc.get("honest_decline_rate", 0.0) else "approved",
             })
-            raised += amt
+            if donation_rows[-1]["status"] == "approved":
+                raised += amt
             k += 1
         raised = round(raised, 2)
 
         # Card-testing bursts, independent of case fraud
         if rng.random() < dc["bot_attack_case_share"]:
             burst_start = created + pd.Timedelta(days=float(rng.uniform(0, duration)))
-            devices = [f"BOT{device_counter + j:06d}" for j in range(int(rng.integers(dc["bot_devices"][0], dc["bot_devices"][1] + 1)))]
-            device_counter += len(devices)
-            net = f"NB{int(rng.integers(1000)):04d}"
+            # Device and network ids look like everyone else's: nothing in the id gives a tester away
+            n_dev = int(rng.integers(dc["bot_devices"][0], dc["bot_devices"][1] + 1))
+            devices = [f"DV{int(rng.integers(dc['n_devices_pool'])):06d}" for _ in range(n_dev)]
+            device_counter += n_dev
+            net = f"N{int(rng.integers(dc['n_devices_pool'] // 4)):05d}"
+            hours = float(rng.uniform(*dc.get("bot_burst_hours", [1, 1])))
             for _ in range(int(rng.integers(*dc["bot_burst_size"]))):
                 donation_rows.append({
                     "donation_id": f"D{len(donation_rows):07d}", "case_id": case_id,
-                    "ts": burst_start + pd.Timedelta(seconds=float(rng.uniform(0, 3600))),
+                    "ts": burst_start + pd.Timedelta(seconds=float(rng.uniform(0, 3600 * hours))),
                     "amount_rm": float(rng.integers(dc["bot_amount_rm"][0], dc["bot_amount_rm"][1] + 1)),
                     "device_id": devices[int(rng.integers(len(devices)))], "network_id": net,
                     "paid_to": dest, "status": "declined" if rng.random() < dc["bot_decline_rate"] else "approved",
-                    "label_is_bot": True,
+                    "label_is_bot": True, "label_viral_rush": False,
                 })
 
         # Closing: four proofs, follow-ups, final invoice

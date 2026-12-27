@@ -95,7 +95,13 @@ def test_recycled_photos_are_shared_or_external(tables):
 def test_bots_labelled_separately(tables):
     d = tables["donations"]
     assert d["label_is_bot"].any()
-    assert (d.loc[d["label_is_bot"], "amount_rm"] <= 2).all()
+    assert (d.loc[d["label_is_bot"], "amount_rm"] <= 10).all()
+    # Nothing in the ids gives a tester away: bots and donors share the same id formats
+    assert d["device_id"].str.match(r"^DV\d{6}$").all() and d["network_id"].str.match(r"^N\d{5}$").all()
+    # Honest donors also get declined and also give small amounts, so neither is a giveaway
+    honest = d[~d["label_is_bot"]]
+    assert 0.01 < (honest["status"] == "declined").mean() < 0.06
+    assert (honest["amount_rm"] <= 5).mean() > 0.02
 
 
 def test_treatment_matches_species(tables):

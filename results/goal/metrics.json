@@ -1,57 +1,57 @@
 {
-  "learned_share": 0.875,
-  "coverage": 0.764,
-  "width": 2.636,
+  "learned_share": 0.871,
+  "coverage": 0.754,
+  "width": 2.61,
   "rules": {
     "1.15": {
-      "honest": 0.062,
-      "inflated_goal": 0.835,
-      "sophisticated": 0.097,
+      "honest": 0.057,
+      "inflated_goal": 0.872,
+      "sophisticated": 0.143,
       "clinic_collusion": 0.406,
-      "overdiagnosis": 0.028
+      "overdiagnosis": 0.07
     },
     "1.5": {
-      "honest": 0.003,
-      "inflated_goal": 0.707,
-      "sophisticated": 0.024,
-      "clinic_collusion": 0.182,
-      "overdiagnosis": 0.014
+      "honest": 0.002,
+      "inflated_goal": 0.734,
+      "sophisticated": 0.042,
+      "clinic_collusion": 0.123,
+      "overdiagnosis": 0.013
     }
   },
   "day0_oracle": {
     "pr_auc": [
-      0.628,
-      0.552,
-      0.659
+      0.625,
+      0.587,
+      0.658
     ],
-    "top5_recall": 0.534,
-    "inflated_goal": 0.776
+    "top5_recall": 0.532,
+    "inflated_goal": 0.781
   },
   "day0_learned": {
     "pr_auc": [
-      0.622,
-      0.547,
-      0.657
+      0.621,
+      0.578,
+      0.651
     ],
-    "top5_recall": 0.537,
-    "inflated_goal": 0.789
+    "top5_recall": 0.53,
+    "inflated_goal": 0.803
   },
   "day7_oracle": {
     "pr_auc": [
-      0.638,
-      0.58,
-      0.66
+      0.627,
+      0.602,
+      0.663
     ],
-    "top5_recall": 0.537,
-    "inflated_goal": 0.745
+    "top5_recall": 0.534,
+    "inflated_goal": 0.777
   },
   "day7_learned": {
     "pr_auc": [
-      0.634,
-      0.578,
-      0.655
+      0.625,
+      0.6,
+      0.657
     ],
     "top5_recall": 0.534,
-    "inflated_goal": 0.738
+    "inflated_goal": 0.783
   }
 }

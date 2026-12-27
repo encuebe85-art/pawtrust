@@ -1,0 +1,54 @@
+{
+  "rules": {
+    "bot_held": 0.9201,
+    "bot_charges_prevented": 0.9165,
+    "honest_held": 0.0,
+    "honest_held_n": 1.2,
+    "honest_held_rm": 52.4,
+    "viral_held": 0.0,
+    "attempts_before_hold_median": 5.4,
+    "attacks_stopped_within_5": 0.5185,
+    "n_attacks": 59.8,
+    "n_honest": 40999.6,
+    "n_bot": 5380.8
+  },
+  "forest5": {
+    "bot_held": 0.4603,
+    "bot_charges_prevented": 0.4615,
+    "honest_held": 0.0002,
+    "honest_held_n": 7.4,
+    "honest_held_rm": 897.8,
+    "viral_held": 0.0073,
+    "attempts_before_hold_median": 11.6,
+    "attacks_stopped_within_5": 0.1121,
+    "n_attacks": 59.8,
+    "n_honest": 40999.6,
+    "n_bot": 5380.8
+  },
+  "both5": {
+    "bot_held": 0.9224,
+    "bot_charges_prevented": 0.9192,
+    "honest_held": 0.0002,
+    "honest_held_n": 8.6,
+    "honest_held_rm": 950.2,
+    "viral_held": 0.0073,
+    "attempts_before_hold_median": 5.1,
+    "attacks_stopped_within_5": 0.5433,
+    "n_attacks": 59.8,
+    "n_honest": 40999.6,
+    "n_bot": 5380.8
+  },
+  "both10": {
+    "bot_held": 0.9551,
+    "bot_charges_prevented": 0.955,
+    "honest_held": 0.0067,
+    "honest_held_n": 277.4,
+    "honest_held_rm": 13521.6,
+    "viral_held": 0.1639,
+    "attempts_before_hold_median": 2.6,
+    "attacks_stopped_within_5": 0.9518,
+    "n_attacks": 59.8,
+    "n_honest": 40999.6,
+    "n_bot": 5380.8
+  }
+}

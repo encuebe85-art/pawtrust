@@ -2,90 +2,90 @@
   "moments": {
     "day0": {
       "pr_auc": [
-        0.628,
-        0.552,
-        0.659
+        0.625,
+        0.587,
+        0.658
       ],
-      "top5_recall": 0.534,
+      "top5_recall": 0.532,
       "by_type": {
-        "account_change": 0.096,
-        "clinic_collusion": 0.42,
-        "inflated_goal": 0.776,
-        "ngo_impersonation": 0.954,
-        "no_closing_docs": 0.39,
-        "overdiagnosis": 0.243,
-        "recycled_photo": 0.853,
-        "sophisticated": 0.273
+        "account_change": 0.101,
+        "clinic_collusion": 0.389,
+        "inflated_goal": 0.781,
+        "ngo_impersonation": 0.922,
+        "no_closing_docs": 0.393,
+        "overdiagnosis": 0.247,
+        "recycled_photo": 0.802,
+        "sophisticated": 0.38
       }
     },
     "day7": {
       "pr_auc": [
-        0.638,
-        0.58,
-        0.66
+        0.627,
+        0.602,
+        0.663
       ],
-      "top5_recall": 0.537,
+      "top5_recall": 0.534,
       "by_type": {
-        "account_change": 0.223,
-        "clinic_collusion": 0.409,
-        "inflated_goal": 0.745,
-        "ngo_impersonation": 0.894,
-        "no_closing_docs": 0.383,
-        "overdiagnosis": 0.225,
-        "recycled_photo": 0.853,
-        "sophisticated": 0.273
+        "account_change": 0.165,
+        "clinic_collusion": 0.366,
+        "inflated_goal": 0.777,
+        "ngo_impersonation": 0.911,
+        "no_closing_docs": 0.396,
+        "overdiagnosis": 0.22,
+        "recycled_photo": 0.818,
+        "sophisticated": 0.358
       }
     },
     "closing": {
       "pr_auc": [
-        0.774,
-        0.722,
-        0.809
+        0.77,
+        0.745,
+        0.803
       ],
-      "top5_recall": 0.646,
+      "top5_recall": 0.645,
       "by_type": {
-        "account_change": 0.551,
-        "clinic_collusion": 0.422,
-        "inflated_goal": 0.872,
-        "ngo_impersonation": 0.821,
-        "no_closing_docs": 0.622,
-        "overdiagnosis": 0.296,
-        "recycled_photo": 0.901,
-        "sophisticated": 0.25
+        "account_change": 0.524,
+        "clinic_collusion": 0.364,
+        "inflated_goal": 0.839,
+        "ngo_impersonation": 0.832,
+        "no_closing_docs": 0.663,
+        "overdiagnosis": 0.395,
+        "recycled_photo": 0.852,
+        "sophisticated": 0.322
       }
     }
   },
   "any": {
-    "recall": 0.694,
+    "recall": 0.708,
     "by_type": {
-      "account_change": 0.589,
-      "clinic_collusion": 0.493,
-      "inflated_goal": 0.907,
-      "ngo_impersonation": 0.954,
-      "no_closing_docs": 0.655,
-      "overdiagnosis": 0.367,
-      "recycled_photo": 0.922,
-      "sophisticated": 0.283
+      "account_change": 0.54,
+      "clinic_collusion": 0.503,
+      "inflated_goal": 0.896,
+      "ngo_impersonation": 0.933,
+      "no_closing_docs": 0.684,
+      "overdiagnosis": 0.507,
+      "recycled_photo": 0.888,
+      "sophisticated": 0.43
     },
-    "honest": 0.0302
+    "honest": 0.0317
   },
   "money": {
-    "protected_share": 0.6,
-    "fraud_money_per_run": 215873.0
+    "protected_share": 0.61,
+    "fraud_money_per_run": 228481.0
   },
   "first_moment": {
-    "day0": 96.2,
-    "day7": 5.8,
-    "closing": 23.0
+    "day0": 95.8,
+    "day7": 5.4,
+    "closing": 26.2
   },
   "n_fraud": 180.0,
   "freeze": {
     "fraud_cases": 22.2,
-    "diverted_without": 2807.4,
-    "diverted_with": 183.6,
-    "honest_changes": 85.8,
-    "honest_paused_rm": 4595.2,
-    "honest_total_rm": 2484587.0,
-    "account_change_total_rm": 16632.6
+    "diverted_without": 2666.8,
+    "diverted_with": 51.0,
+    "honest_changes": 85.2,
+    "honest_paused_rm": 4486.6,
+    "honest_total_rm": 2475055.4,
+    "account_change_total_rm": 16785.6
   }
 }

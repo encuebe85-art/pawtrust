@@ -75,10 +75,16 @@ donations:
   funded_share_legit: [0.55, 1.10]   # raised / goal for legitimate cases, uniform; source: assumption
   funded_share_fraud: [0.35, 0.95]   # overlaps the legit range on purpose; source: assumption
   n_devices_pool: 40000
+  honest_small_share: 0.05        # honest donors who give RM1-5 (common with e-wallets); source: assumption
+  honest_decline_rate: 0.03       # honest cards declined (limits, expired cards, typos); source: assumption
+  viral_case_share: 0.03          # honest campaigns shared widely: a rush of real donors within hours; source: assumption
+  viral_burst_size: [20, 80]
+  viral_burst_hours: 2
   bot_attack_case_share: 0.03     # share of cases hit by card testing, independent of fraud; source: assumption
   bot_burst_size: [30, 150]
-  bot_amount_rm: [1, 2]
-  bot_devices: [1, 3]
+  bot_amount_rm: [1, 10]          # small charges to test stolen cards; some testers vary the amount
+  bot_devices: [1, 8]             # testers rotate devices; ids look like any other device
+  bot_burst_hours: [1, 6]         # the attack is spread over a few hours
   bot_decline_rate: 0.85
 
 closing:
