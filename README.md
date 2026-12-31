@@ -97,3 +97,15 @@ on day *t* sees only what existed on day *t*. `rescuer_prior_cases` and
 
 Code: MIT. Writeup: CC BY 4.0. © 2026 Enrique Cuevas Beltrán
 (cuevasauditorai.studio).
+
+## API
+
+A FastAPI service answers what the three screens need: the moderator queue, one campaign's trust
+score with its reasons and triggered controls, a new campaign scored before it is published, the
+usual cost range of a treatment, a donation check before the card is charged, and a payout account
+change request (frozen while the campaign is live). The demo world is synthetic: no Kaggle data is served.
+
+```bash
+PYTHONPATH=src uvicorn pawtrust.api:app --port 8000
+# then open http://127.0.0.1:8000/docs
+```

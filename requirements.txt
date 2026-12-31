@@ -8,3 +8,6 @@ imagehash
 lightgbm
 kaggle  # recent version, needed for API tokens (KGAT_)
 six  # kaggle 2.2.5 needs it but does not install it
+fastapi==0.170.9
+uvicorn==0.58.0
+httpx==0.29.0

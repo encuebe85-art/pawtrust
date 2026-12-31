@@ -44,8 +44,12 @@ def _design(df: pd.DataFrame, treatments: list[str], offset: pd.Series) -> np.nd
     return X
 
 
-def estimate_goal_range(tables: dict[str, pd.DataFrame], asof_days: int = 0) -> pd.DataFrame:
-    """P10, P50 and P90 of the expected cost of each case, using invoices before its as-of month."""
+def estimate_goal_range(tables: dict[str, pd.DataFrame], asof_days: int = 0,
+                        case_ids: list[str] | None = None) -> pd.DataFrame:
+    """P10, P50 and P90 of the expected cost of each case, using invoices before its as-of month.
+
+    case_ids limits the work to the months those cases need (the others keep the published range).
+    """
     c = tables["cases"].copy()
     inv = invoices(tables)
     asof = c["created_ts"] + pd.Timedelta(days=asof_days)
@@ -54,7 +58,10 @@ def estimate_goal_range(tables: dict[str, pd.DataFrame], asof_days: int = 0) -> 
     out = pd.DataFrame({"case_id": c["case_id"], "goal_p10": pub_low.astype(float), "goal_p50": (pub_low + pub_high) / 2,
                         "goal_p90": pub_high.astype(float), "goal_range_learned": False})
     treatments = sorted(c["treatment"].unique())
+    wanted = None if case_ids is None else set(case_ids)
     for cutoff, idx in c.groupby("cutoff").groups.items():
+        if wanted is not None and not wanted & set(c.loc[idx, "case_id"]):
+            continue
         train = inv[inv["doc_ts"] < cutoff]
         if len(train) < MIN_TRAIN:
             continue
@@ -86,9 +93,10 @@ def estimate_goal_range(tables: dict[str, pd.DataFrame], asof_days: int = 0) -> 
     return out
 
 
-def add_goal_features(f: pd.DataFrame, tables: dict[str, pd.DataFrame], asof_days: int = 0) -> pd.DataFrame:
+def add_goal_features(f: pd.DataFrame, tables: dict[str, pd.DataFrame], asof_days: int = 0,
+                      case_ids: list[str] | None = None) -> pd.DataFrame:
     """Goal against the learned range, for the scoring model."""
-    est = estimate_goal_range(tables, asof_days).set_index("case_id")
+    est = estimate_goal_range(tables, asof_days, case_ids).set_index("case_id")
     f = f.copy()
     goal = f["case_id"].map(tables["cases"].set_index("case_id")["goal_rm"])
     f["goal_vs_est_p90"] = (goal / f["case_id"].map(est["goal_p90"])).to_numpy()
