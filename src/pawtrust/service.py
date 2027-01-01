@@ -243,18 +243,24 @@ class PawTrustService:
         """Campaigns a donor can see: the ones that passed the day-0 review, newest first."""
         m = self.moments["day0"]
         c = self.tables["cases"].set_index("case_id")
+        # Campaigns submitted in this session come first: published at once, or approved by a moderator
+        out = []
+        for cid, a in reversed(list(self.submitted.items())):
+            d = self.decisions.get(cid, {}).get("decision")
+            if (a["status"] == "publish" and d != "reject") or d == "approve":
+                out.append({k: a[k] for k in ("case_id", "pet_name", "species", "treatment", "trust_score", "raised_rm")}
+                           | {"goal_rm": a["goal"]["goal_rm"]})
         ok = [cid for cid, r in zip(m.features.index, m.risk) if r < m.review_cut]
         ok = sorted(ok, key=lambda cid: c.at[cid, "created_ts"], reverse=True)
-        out = []
         for cid in ok:
+            if len(out) >= limit:
+                break
             a = self.assess_case(cid, "day0")
             if a["status"] != "publish":
                 continue
             out.append({k: a[k] for k in ("case_id", "pet_name", "species", "treatment", "trust_score", "raised_rm")}
                        | {"goal_rm": a["goal"]["goal_rm"]})
-            if len(out) >= limit:
-                break
-        return out
+        return out[:limit]
 
     def decide(self, case_id: str, decision: str, note: str = "") -> dict:
         if case_id not in self.submitted and case_id not in set(self.tables["cases"]["case_id"]):
@@ -353,6 +359,8 @@ class PawTrustService:
         case["case_id"] = cid
         out = self._assess("day0", f_row, case, goal_range)
         out["treatment"] = TREATMENT_NAMES.get(case["treatment"], case["treatment"])
+        out.update({"pet_name": payload.get("pet_name") or "New pet", "species": case["species"], "raised_rm": 0.0,
+                    "rescuer_id": case["rescuer_id"], "clinic_id": case["clinic_id"]})
         cid_public = f"SUB{len(self.submitted) + 1:04d}"
         out["case_id"] = cid_public
         self.submitted[cid_public] = out
@@ -378,6 +386,8 @@ class PawTrustService:
                "net_1h": "many attempts from this network in the last hour"}
         self.live_attempts.append({"ts": ts, "device_id": device_id, "network_id": network_id,
                                    "status": "challenged" if hit else "approved"})
+        if not hit and case_id in self.submitted:          # demo: a donation to a new campaign adds to what it raised
+            self.submitted[case_id]["raised_rm"] = round(self.submitted[case_id]["raised_rm"] + float(amount_rm), 2)
         return {"case_id": case_id, "amount_rm": amount_rm, "decision": "challenge" if hit else "allow",
                 "signals": sig, "reasons": [msg[k] for k in hit],
                 "note": "A challenged donation is not refused: the donor completes 3-D Secure or a CAPTCHA."}

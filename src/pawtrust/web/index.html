@@ -177,7 +177,7 @@ function controlsList(controls, forRescuer) {
 
 /* ---------------------------------------------------------------- Rescuer */
 const PRESETS = {
-  ordinary: {pet_name: "Mochi", species: "dog", profile_health: 2, treatment: "soft_tissue_surgery", goal_rm: 1400,
+  ordinary: {pet_name: "Mochi", species: "dog", profile_health: 2, treatment: "soft_tissue_surgery", goal_rm: 800,
              payout_initial: "clinic", rescuer_verified: true, account_age_days: 420, vet_diagnosis: true, treatment_quote: true,
              severity_evidence: true, identity_match: true, has_photo: true,
              testimony_text: "Found Mochi with a deep cut on her side near the market. The clinic stitched it and she needs a second surgery."},
@@ -270,7 +270,7 @@ async function submitCase(f) {
         <div><h2>What donors will see as verified</h2>${checksList(r.checks)}</div>
         <div><h2>Change the payout account</h2><p class="small muted">While a campaign is live, the payout account is frozen. A change pauses donations until a moderator verifies the new account.</p>
           <button class="btn ghost small" id="chg">Ask to change it to my personal account</button><div id="chgres"></div></div>
-        <p class="note">Campaign ${esc(r.case_id)}. It now appears in the moderator's list of new campaigns.</p></div>`;
+        <p class="note">Campaign ${esc(r.case_id)}. ${r.status === "publish" ? "It is now visible to donors, and in the moderator's list." : "It is now in the moderator's list; donors see it once a moderator approves it."}</p></div>`;
     $("#chg").addEventListener("click", async () => {
       const c = await api(`/cases/${r.case_id}/payout-change`, {new_destination: "personal_account"});
       $("#chgres").innerHTML = `<div class="ctl review"><b>${esc(c.status.replaceAll("_", " "))}</b>${esc(c.message)}</div>`;
@@ -308,8 +308,8 @@ async function donorDetail(id, i) {
         <div class="card"><div class="score">${ring(a.trust_score)}<div><b>${band(a.trust_score).label}: trust score ${a.trust_score} / 100</b>
           <div class="small muted">Compared with all campaigns: higher means more was verified and fewer warning signs.</div></div></div>
           <div style="margin-top:12px">${checksList(a.checks)}</div></div>
-        <div class="card"><div style="font-size:24px;font-weight:700">${rm(a.raised_rm)} <span class="small muted" style="font-weight:500">raised of ${rm(a.goal.goal_rm)}</span></div>
-          <div class="bar"><span style="width:${Math.min(100, (100 * a.raised_rm) / a.goal.goal_rm)}%"></span></div>
+        <div class="card"><div style="font-size:24px;font-weight:700"><span id="raised">${rm(a.raised_rm)}</span> <span class="small muted" style="font-weight:500">raised of ${rm(a.goal.goal_rm)}</span></div>
+          <div class="bar"><span id="rbar" style="width:${Math.min(100, (100 * a.raised_rm) / a.goal.goal_rm)}%"></span></div>
           <div class="amounts">${[20, 50, 100, 200].map((v) => `<button data-v="${v}" class="${v === amount ? "sel" : ""}">RM${v}</button>`).join("")}</div>
           <button class="btn" style="width:100%" id="donate">Donate</button>
           <div class="note" style="margin-top:10px">Demo only: no card is charged. Each attempt goes through PawTrust's donation check first.</div>
@@ -321,6 +321,10 @@ async function donorDetail(id, i) {
   const log = (html) => { const l = $("#log"); l.hidden = false; l.insertAdjacentHTML("afterbegin", `<div>${html}</div>`); };
   $("#donate").addEventListener("click", async () => {
     const r = await api("/donations/check", {case_id: id, device_id: DEVICE, network_id: NETWORK, amount_rm: amount});
+    if (r.decision === "allow" && id.startsWith("SUB")) {
+      a.raised_rm += amount; $("#raised").textContent = rm(a.raised_rm);
+      $("#rbar").style.width = Math.min(100, (100 * a.raised_rm) / a.goal.goal_rm) + "%";
+    }
     log(r.decision === "allow" ? `<span class="yes">✓</span> RM${amount}: thank you! Paid to the destination shown above.`
                                : `<span class="no">!</span> RM${amount}: please complete a quick verification (3-D Secure). ${esc(r.reasons.join("; "))}`);
   });

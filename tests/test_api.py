@@ -79,3 +79,20 @@ def test_screens_endpoints(client):
     decisions = [client.post("/donations/check", json={"case_id": camps[0]["case_id"], "device_id": "DVBOT001",
                                                       "network_id": "NBOT1", "amount_rm": 1}).json()["decision"] for _ in range(6)]
     assert decisions[:3] == ["allow"] * 3 and "challenge" in decisions[3:]
+
+
+def test_a_rescuers_campaign_reaches_donors(client):
+    clinic = client.get("/reference").json()["clinics"][0]["clinic_id"]
+    ok = client.post("/cases", json={"pet_name": "Mochi", "treatment": "minor_wound_care", "clinic_id": clinic, "goal_rm": 150,
+                                     "payout_initial": "clinic", "rescuer_verified": True, "account_age_days": 500,
+                                     "testimony_text": "Small cut on the paw from a fence, cleaned at the clinic."}).json()
+    assert ok["status"] == "publish"
+    first = client.get("/campaigns", params={"limit": 5}).json()[0]
+    assert first["case_id"] == ok["case_id"] and first["pet_name"] == "Mochi"
+    assert client.get(f"/cases/{ok['case_id']}").json()["checks"]
+    # A held campaign stays hidden until a moderator approves it
+    held = client.post("/cases", json={"pet_name": "Lucky", "treatment": "fracture_plate_screws", "clinic_id": clinic,
+                                       "goal_rm": 20000, "severity_evidence": False}).json()
+    assert held["case_id"] not in {c["case_id"] for c in client.get("/campaigns").json()}
+    client.post(f"/cases/{held['case_id']}/decision", json={"decision": "approve"})
+    assert held["case_id"] in {c["case_id"] for c in client.get("/campaigns").json()}
