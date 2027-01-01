@@ -102,6 +102,11 @@
   .muted { color: var(--muted); } .small { font-size: 13px; }
   .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
   .err { background: var(--red-soft); color: var(--red); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  .sugg { border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+  .sugg.approve { background: var(--teal-soft); } .sugg.request_info { background: var(--amber-soft); }
+  .sugg .t { font-weight: 700; } .sugg.approve .t { color: var(--teal); } .sugg.request_info .t { color: var(--amber); }
+  .sugg ul { margin: 6px 0 0; padding-left: 18px; } .sugg .fine { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .minor { color: #9aa6aa; font-weight: 700; }
   .note { font-size: 12.5px; color: var(--muted); background: var(--bg); border-radius: 10px; padding: 10px 12px; }
   @media (max-width: 860px) { .grid2, .grid-side { grid-template-columns: 1fr; } .nav { flex-wrap: wrap; } }
 </style>
@@ -367,7 +372,11 @@ async function modDetail(id) {
   $("#detail").innerHTML = `<div class="stack">
       <div class="score">${ring(a.trust_score)}<div><b>${esc(a.case_id)}${a.pet_name ? " · " + esc(a.pet_name) : ""}</b>
         <div class="small muted">${esc(a.treatment)}</div><div style="margin-top:6px">${status(a.status)}</div></div></div>
-      <div><h2>Why it is here</h2><ul class="list">${a.reasons_raising_risk.map((r) => `<li><span class="bad">▲</span><span>${esc(r)}</span></li>`).join("")
+      ${a.suggestion ? `<div class="sugg ${esc(a.suggestion.decision)}"><div class="t">Suggested: ${esc({approve: "Approve", request_info: "Request information"}[a.suggestion.decision])}</div>
+        <div>${esc(a.suggestion.why)}</div>${a.suggestion.ask_for.length ? `<ul>${a.suggestion.ask_for.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+        <div class="fine">PawTrust never suggests rejecting: that needs evidence, such as no answer from the rescuer or the clinic denying the case.</div></div>` : ""}
+      <div><h2>${a.minor_points_only ? "Minor points" : "Why it is here"}</h2>${a.minor_points_only ? `<p class="small muted" style="margin:-6px 0 6px">What nudged the score down a little. Not warning signs.</p>` : ""}
+        <ul class="list">${a.reasons_raising_risk.map((r) => `<li><span class="${a.minor_points_only ? "minor" : "bad"}">${a.minor_points_only ? "•" : "▲"}</span><span class="${a.minor_points_only ? "muted" : ""}">${esc(r)}</span></li>`).join("")
         || `<li><span></span><span class="muted">No strong warning signs.</span></li>`}</ul></div>
       ${a.reassuring.length ? `<div><h2>In its favour</h2><ul class="list">${a.reassuring.map((r) => `<li><span class="yes">▼</span><span>${esc(r)}</span></li>`).join("")}</ul></div>` : ""}
       <div><h2>Controls</h2>${controlsList(a.controls, false)}</div>
@@ -376,6 +385,8 @@ async function modDetail(id) {
         <div class="btns" style="margin-top:8px"><button class="btn small" data-d="approve">Approve</button>
           <button class="btn small warn" data-d="request_info">Request information</button><button class="btn small danger" data-d="reject">Reject</button></div>
         <div id="dres" class="small" style="margin-top:8px">${d ? "Current decision: " + status(d) : ""}</div></div></div>`;
+  if (a.suggestion && a.suggestion.ask_for.length)
+    $("#note").value = (a.suggestion.ask_kind === "provide" ? "Please provide what is missing: " : "Please explain: ") + a.suggestion.ask_for.join(" ");
   document.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", async () => {
     const r = await api(`/cases/${id}/decision`, {decision: b.dataset.d, note: $("#note").value});
     $("#dres").innerHTML = "Saved: " + status(r.decision);

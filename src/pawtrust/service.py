@@ -89,7 +89,7 @@ def _goal_reason(feature: str, value: float) -> str:
     if feature == "goal_vs_est_p50":
         return f"goal is {value:.1f} times the typical cost"
     if feature == "log_goal_rm":
-        return f"large goal (RM{np.expm1(value):,.0f})"
+        return f"goal of RM{np.expm1(value):,.0f}"
     if feature in ("pair_prior_closed", "clinic_prior_closed", "rescuer_prior_cases"):
         n = int(value)
         return {"pair_prior_closed": "no earlier closed campaign of this rescuer at this clinic" if n == 0
@@ -204,6 +204,24 @@ class PawTrustService:
             items.insert(2, ("X-ray or vet notes for the treatment", bool(case["el_severity_evidence"])))
         return [{"label": label, "ok": bool(ok)} for label, ok in items]
 
+    @staticmethod
+    def _suggestion(trust: int, in_review: bool, controls: list[dict]) -> dict:
+        """What the moderator could decide. A risk signal justifies asking for evidence, never concluding
+        fraud: PawTrust never suggests rejecting, which needs evidence the moderator obtains."""
+        holds = [c for c in controls if c["action"] == "hold"]
+        flags = [c for c in controls if c["action"] == "review"]
+        if holds:
+            return {"decision": "request_info", "why": "A control holds the campaign until the rescuer provides what is missing.",
+                    "ask_for": [c["message"] for c in holds], "ask_kind": "provide"}
+        if flags:
+            return {"decision": "request_info", "why": "A control flags something the rescuer can explain or correct.",
+                    "ask_for": [c["message"] for c in flags], "ask_kind": "explain"}
+        if in_review or trust < 30:
+            return {"decision": "request_info", "why": "Low trust score with no single control to point at: "
+                    "ask the rescuer about the main reasons listed.", "ask_for": [], "ask_kind": "explain"}
+        return {"decision": "approve", "why": "Trust score is not low, no control was triggered and the goal is within reach of the usual cost."
+                if trust < 60 else "High trust score and no control triggered.", "ask_for": [], "ask_kind": None}
+
     def _assess(self, moment: str, f_row: pd.DataFrame, case: pd.Series, goal_range: dict) -> dict:
         m = self.moments[moment]
         risk = float(m.model.predict_proba(f_row)[:, 1][0])
@@ -217,7 +235,11 @@ class PawTrustService:
         in_review = risk >= m.review_cut
         status = ("hold" if holds else "review_before_publishing" if in_review else "publish") if moment == "day0" else \
                  ("review" if in_review or holds else "ok")
-        return {"case_id": case["case_id"], "moment": moment, "trust_score": self._trust(m, risk),
+        trust = self._trust(m, risk)
+        strong = [c for c in controls if c["action"] in ("hold", "review")]
+        return {"case_id": case["case_id"], "moment": moment, "trust_score": trust,
+                "minor_points_only": trust >= 60 and not strong and not in_review,
+                "suggestion": self._suggestion(trust, in_review, controls),
                 "risk": round(risk, 4), "status": status, "reasons_raising_risk": raising,
                 "reassuring": reassuring, "controls": controls, "checks": self._checks(row, case, goal_range["p90"]),
                 "goal": {"goal_rm": float(case["goal_rm"]), "usual_range_rm": goal_range}}

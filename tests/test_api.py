@@ -96,3 +96,16 @@ def test_a_rescuers_campaign_reaches_donors(client):
     assert held["case_id"] not in {c["case_id"] for c in client.get("/campaigns").json()}
     client.post(f"/cases/{held['case_id']}/decision", json={"decision": "approve"})
     assert held["case_id"] in {c["case_id"] for c in client.get("/campaigns").json()}
+
+
+def test_moderator_suggestion_never_rejects(client):
+    clinic = client.get("/reference").json()["clinics"][0]["clinic_id"]
+    good = client.post("/cases", json={"treatment": "minor_wound_care", "clinic_id": clinic, "goal_rm": 150, "payout_initial": "clinic",
+                                       "rescuer_verified": True, "account_age_days": 500,
+                                       "testimony_text": "Small cut on the paw from a fence, cleaned at the clinic."}).json()
+    bad = client.post("/cases", json={"treatment": "fracture_plate_screws", "clinic_id": clinic, "goal_rm": 20000,
+                                      "severity_evidence": False}).json()
+    assert good["suggestion"]["decision"] == "approve" and good["minor_points_only"]
+    assert bad["suggestion"]["decision"] == "request_info" and bad["suggestion"]["ask_for"] and not bad["minor_points_only"]
+    q = client.get("/queue", params={"moment": "day7", "limit": 30}).json()
+    assert all(client.get(f"/cases/{c['case_id']}").json()["suggestion"]["decision"] != "reject" for c in q)
