@@ -46,6 +46,18 @@ TREATMENT_NAMES = {
 }
 
 
+PET_NAMES = ["Mochi", "Milo", "Luna", "Oreo", "Kopi", "Bella", "Tiger", "Comot", "Lucky", "Nala", "Boba", "Simba",
+             "Putih", "Max", "Coco", "Kiki", "Bobby", "Manja", "Rocky", "Snowy", "Ginger", "Teh Tarik", "Bruno", "Lily",
+             "Chomel", "Leo", "Daisy", "Oyen", "Sushi", "Pepper", "Belang", "Toby", "Mimi", "Hachi", "Kuro", "Bubu"]
+
+
+def display_pet_name(name: str) -> str:
+    """Synthetic demo animals are called Pet123: give them an ordinary pet name on screen."""
+    if isinstance(name, str) and name.startswith("Pet") and name[3:].isdigit():
+        return PET_NAMES[int(name[3:]) % len(PET_NAMES)]
+    return name
+
+
 def _reassuring(feature: str, v, row: pd.Series) -> str | None:
     """The favourable side of a signal that lowered the risk, or None when it has no plain reading."""
     texts = {
@@ -119,6 +131,9 @@ class PawTrustService:
         self.treatment_severity = c.groupby("treatment")["treatment_severity"].first().to_dict()
         self.payout_requests: dict[str, dict] = {}
         self.submitted: dict[str, dict] = {}       # campaigns scored through the API in this session
+        self.decisions: dict[str, dict] = {}       # moderator decisions in this session
+        self.live_attempts: list[dict] = []        # donation attempts received in this session
+        self._started = pd.Timestamp.now()
         self.moments = {k: self._fit(days, numeric) for k, (days, numeric) in MOMENTS.items()}
         self._goal_cache = estimate_goal_range(self.tables, asof_days=0).set_index("case_id")
 
@@ -169,6 +184,26 @@ class PawTrustService:
                         "message": "Donations go to a personal account: suggest paying the clinic directly."})
         return out
 
+    def _checks(self, row: pd.Series, case: pd.Series, goal_p90: float) -> list[dict]:
+        """What a donor sees: what was verified, stated as facts, never as accusations."""
+        prior = int(row.get("rescuer_prior_closed", 0))
+        items = [
+            ("Paid straight to the clinic" if case["payout_initial"] == "clinic" else
+             "Paid to the rescuer's verified account" if case["payout_initial"] == "rescuer_verified_account" else
+             "Paid to the rescuer's personal account", case["payout_initial"] in ("clinic", "rescuer_verified_account")),
+            ("Vet diagnosis on file", bool(case["el_vet_diagnosis"])),
+            ("Treatment quote from the clinic", bool(case["el_treatment_quote"])),
+            ("Animal matches the clinic's records", bool(case["el_identity_match"])),
+            ("Photo is original (not used in other campaigns)", row["photo_seen_other_rescuer"] == 0),
+            ("Goal within the usual cost for this treatment", case["goal_rm"] <= goal_p90),
+            ("Rescuer's identity verified", bool(case["rescuer_verified"])),
+            (f"Rescuer closed {prior} earlier campaign{'s' if prior != 1 else ''} with full proof" if prior
+             else "First campaign by this rescuer", prior > 0),
+        ]
+        if case["treatment_severity"] == "severe":
+            items.insert(2, ("X-ray or vet notes for the treatment", bool(case["el_severity_evidence"])))
+        return [{"label": label, "ok": bool(ok)} for label, ok in items]
+
     def _assess(self, moment: str, f_row: pd.DataFrame, case: pd.Series, goal_range: dict) -> dict:
         m = self.moments[moment]
         risk = float(m.model.predict_proba(f_row)[:, 1][0])
@@ -184,7 +219,7 @@ class PawTrustService:
                  ("review" if in_review or holds else "ok")
         return {"case_id": case["case_id"], "moment": moment, "trust_score": self._trust(m, risk),
                 "risk": round(risk, 4), "status": status, "reasons_raising_risk": raising,
-                "reassuring": reassuring, "controls": controls,
+                "reassuring": reassuring, "controls": controls, "checks": self._checks(row, case, goal_range["p90"]),
                 "goal": {"goal_rm": float(case["goal_rm"]), "usual_range_rm": goal_range}}
 
     # ------------------------------------------------------------ public API
@@ -198,10 +233,34 @@ class PawTrustService:
         out = []
         for i in order:
             cid = m.features.index[i]
-            out.append({"case_id": cid, "trust_score": self._trust(m, m.risk[i]), "pet_name": c.at[cid, "pet_name"],
+            out.append({"case_id": cid, "trust_score": self._trust(m, m.risk[i]), "pet_name": display_pet_name(c.at[cid, "pet_name"]),
                         "treatment": TREATMENT_NAMES.get(c.at[cid, "treatment"], c.at[cid, "treatment"]),
-                        "goal_rm": float(c.at[cid, "goal_rm"]), "rescuer_id": c.at[cid, "rescuer_id"]})
+                        "goal_rm": float(c.at[cid, "goal_rm"]), "rescuer_id": c.at[cid, "rescuer_id"],
+                        "decision": self.decisions.get(cid, {}).get("decision")})
         return out
+
+    def public_campaigns(self, limit: int = 12) -> list[dict]:
+        """Campaigns a donor can see: the ones that passed the day-0 review, newest first."""
+        m = self.moments["day0"]
+        c = self.tables["cases"].set_index("case_id")
+        ok = [cid for cid, r in zip(m.features.index, m.risk) if r < m.review_cut]
+        ok = sorted(ok, key=lambda cid: c.at[cid, "created_ts"], reverse=True)
+        out = []
+        for cid in ok:
+            a = self.assess_case(cid, "day0")
+            if a["status"] != "publish":
+                continue
+            out.append({k: a[k] for k in ("case_id", "pet_name", "species", "treatment", "trust_score", "raised_rm")}
+                       | {"goal_rm": a["goal"]["goal_rm"]})
+            if len(out) >= limit:
+                break
+        return out
+
+    def decide(self, case_id: str, decision: str, note: str = "") -> dict:
+        if case_id not in self.submitted and case_id not in set(self.tables["cases"]["case_id"]):
+            raise KeyError(case_id)
+        self.decisions[case_id] = {"case_id": case_id, "decision": decision, "note": note}
+        return self.decisions[case_id]
 
     def assess_case(self, case_id: str, moment: str = "day7") -> dict:
         m = self.moments[moment]
@@ -214,9 +273,9 @@ class PawTrustService:
         goal_range = {"p10": round(float(est["goal_p10"]), 0), "p50": round(float(est["goal_p50"]), 0),
                       "p90": round(float(est["goal_p90"]), 0), "learned": bool(est["goal_range_learned"])}
         out = self._assess(moment, f_row, case, goal_range)
-        out.update({"pet_name": case["pet_name"], "species": case["species"], "rescuer_id": case["rescuer_id"],
+        out.update({"pet_name": display_pet_name(case["pet_name"]), "species": case["species"], "rescuer_id": case["rescuer_id"],
                     "clinic_id": case["clinic_id"], "treatment": TREATMENT_NAMES.get(case["treatment"], case["treatment"]),
-                    "raised_rm": float(case["raised_rm"])})
+                    "raised_rm": float(case["raised_rm"]), "decision": self.decisions.get(case_id)})
         return out
 
     def goal_range(self, treatment: str, clinic_id: str, species: str = "dog") -> dict:
@@ -303,7 +362,11 @@ class PawTrustService:
                        ts: pd.Timestamp | None = None) -> dict:
         """Velocity rules on one donation attempt, using only earlier attempts."""
         d = self.tables["donations"]
-        ts = pd.Timestamp(ts) if ts is not None else self.now
+        if ts is None:                     # demo clock: the session's real time, starting at self.now
+            ts = self.now + (pd.Timestamp.now() - self._started)
+        ts = pd.Timestamp(ts)
+        if self.live_attempts:
+            d = pd.concat([d[["ts", "device_id", "network_id", "status"]], pd.DataFrame(self.live_attempts)], ignore_index=True)
         before = d[d["ts"] < ts]
         last_h, last_d = before[before["ts"] >= ts - pd.Timedelta(hours=1)], before[before["ts"] >= ts - pd.Timedelta(hours=24)]
         sig = {"dev_1h": int((last_h["device_id"] == device_id).sum()),
@@ -313,6 +376,8 @@ class PawTrustService:
         msg = {"dev_1h": "many attempts from this device in the last hour",
                "dev_declines_24h": "this device had declined cards in the last 24 hours",
                "net_1h": "many attempts from this network in the last hour"}
+        self.live_attempts.append({"ts": ts, "device_id": device_id, "network_id": network_id,
+                                   "status": "challenged" if hit else "approved"})
         return {"case_id": case_id, "amount_rm": amount_rm, "decision": "challenge" if hit else "allow",
                 "signals": sig, "reasons": [msg[k] for k in hit],
                 "note": "A challenged donation is not refused: the donor completes 3-D Secure or a CAPTCHA."}

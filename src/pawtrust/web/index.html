@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PawTrust demo: rescuer, donor and moderator screens</title>
+<style>
+  :root {
+    --ink: #1f2a2e; --muted: #5d6b70; --line: #e3e8e6; --bg: #f6f8f7; --card: #ffffff;
+    --teal: #0f766e; --teal-soft: #e6f4f2; --amber: #b45309; --amber-soft: #fdf3e4;
+    --red: #b42318; --red-soft: #fdecea; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--ink); background: var(--bg); line-height: 1.5; font-size: 15px; }
+  .demo-bar { background: var(--ink); color: #fff; text-align: center; font-size: 13px; padding: 7px 12px; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .nav { max-width: 1160px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: -0.01em; }
+  .brand small { font-weight: 500; color: var(--muted); font-size: 13px; }
+  .tabs { display: flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 12px; }
+  .tabs button { border: 0; background: transparent; font: inherit; font-weight: 600; font-size: 14px; color: var(--muted);
+                 padding: 8px 16px; border-radius: 9px; cursor: pointer; }
+  .tabs button.on { background: var(--card); color: var(--teal); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  main { max-width: 1160px; margin: 0 auto; padding: 26px 20px 60px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -0.02em; }
+  h2 { font-size: 17px; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 22px; max-width: 760px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .grid-side { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .stack > * + * { margin-top: 18px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea { width: 100%; font: inherit; font-size: 14px; padding: 9px 11px; border: 1px solid var(--line);
+                            border-radius: 10px; background: #fff; color: var(--ink); }
+  textarea { min-height: 70px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .checks-in { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 14px; }
+  .checks-in label { display: flex; gap: 8px; align-items: center; font-weight: 500; color: var(--ink); margin: 0; }
+  .checks-in input { width: auto; }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .hint b { color: var(--ink); }
+  .btn { border: 0; border-radius: 11px; background: var(--teal); color: #fff; font: inherit; font-weight: 700;
+         font-size: 15px; padding: 11px 18px; cursor: pointer; }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn.ghost { background: #fff; color: var(--teal); border: 1px solid var(--teal); }
+  .btn.small { font-size: 13px; padding: 7px 12px; }
+  .btn.warn { background: var(--amber); } .btn.danger { background: var(--red); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; border-radius: 999px; padding: 5px 12px; font-size: 14px; }
+  .s-publish, .s-ok, .s-approve { background: var(--teal-soft); color: var(--teal); }
+  .s-review_before_publishing, .s-review, .s-request_info { background: var(--amber-soft); color: var(--amber); }
+  .s-hold, .s-reject { background: var(--red-soft); color: var(--red); }
+  .score { display: flex; align-items: center; gap: 14px; }
+  .ring { --p: 50; --c: var(--teal); width: 74px; height: 74px; border-radius: 50%; flex: none;
+          background: conic-gradient(var(--c) calc(var(--p) * 1%), #e3ece9 0); display: grid; place-items: center; }
+  .ring div { width: 58px; height: 58px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-weight: 700; font-size: 21px; }
+  .ring.sm { width: 46px; height: 46px; } .ring.sm div { width: 36px; height: 36px; font-size: 14px; }
+  ul.list { list-style: none; padding: 0; margin: 0; }
+  ul.list li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  ul.list li:first-child { border-top: 0; }
+  .yes { color: var(--teal); font-weight: 700; } .no { color: var(--amber); font-weight: 700; } .bad { color: var(--red); font-weight: 700; }
+  .ctl { border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 8px; }
+  .ctl b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .ctl.hold { background: var(--red-soft); } .ctl.hold b { color: var(--red); }
+  .ctl.review { background: var(--amber-soft); } .ctl.review b { color: var(--amber); }
+  .ctl.suggest { background: var(--teal-soft); } .ctl.suggest b { color: var(--teal); }
+  .range { position: relative; height: 12px; background: #e3ece9; border-radius: 999px; margin: 26px 0 8px; }
+  .range .band { position: absolute; top: 0; bottom: 0; background: #9ccfc8; border-radius: 999px; }
+  .range .mark { position: absolute; top: -20px; transform: translateX(-50%); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .range .mark::after { content: ""; position: absolute; left: 50%; top: 18px; width: 2px; height: 16px; background: var(--ink); }
+  .range-lab { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .camp { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; cursor: pointer; }
+  .camp:hover { border-color: #9ccfc8; }
+  .camp .pic { aspect-ratio: 16 / 10; background: #dfe9e6; }
+  .camp .pic svg, .hero svg { width: 100%; height: 100%; display: block; }
+  .camp .body { padding: 12px 14px 14px; }
+  .camp h3 { margin: 0; font-size: 16px; }
+  .camp .tr { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .bar { height: 8px; background: #e3ece9; border-radius: 999px; overflow: hidden; margin: 6px 0; }
+  .bar span { display: block; height: 100%; background: var(--teal); border-radius: 999px; }
+  .meta { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; background: var(--teal-soft); color: var(--teal); font-weight: 700; font-size: 12.5px; border-radius: 999px; padding: 3px 9px; }
+  .badge { white-space: nowrap; }
+  .camp .meta { flex-wrap: wrap; gap: 6px; }
+  .badge.mid { background: var(--amber-soft); color: var(--amber); } .badge.low { background: #eef0ef; color: var(--muted); }
+  .hero { border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 8; background: #dfe9e6; }
+  .amounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+  .amounts button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 9px 0; font: inherit; font-weight: 600; cursor: pointer; }
+  .amounts button.sel { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+  .log { font-size: 13px; background: var(--bg); border-radius: 10px; padding: 8px 10px; max-height: 190px; overflow: auto; margin-top: 10px; }
+  .log div { padding: 2px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--bg); } tr.sel td { background: var(--teal-soft); }
+  .seg { display: inline-flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 10px; }
+  .seg button { border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .seg button.on { background: #fff; color: var(--teal); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+  .err { background: var(--red-soft); color: var(--red); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  .note { font-size: 12.5px; color: var(--muted); background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  @media (max-width: 860px) { .grid2, .grid-side { grid-template-columns: 1fr; } .nav { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<div class="demo-bar">Demo with synthetic campaigns. PawTrust is a concept add-on for medical fundraising; it never holds money.</div>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#0f766e"/>
+        <g fill="#fff"><ellipse cx="16" cy="20" rx="6" ry="5"/><circle cx="9.5" cy="13" r="2.4"/><circle cx="13.5" cy="9.5" r="2.4"/>
+        <circle cx="18.5" cy="9.5" r="2.4"/><circle cx="22.5" cy="13" r="2.4"/></g></svg>
+      PawTrust <small>trust for medical fundraising</small>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button data-view="rescuer">Rescuer</button>
+      <button data-view="donor">Donor</button>
+      <button data-view="moderator">Moderator</button>
+    </nav>
+  </div>
+</header>
+<main id="main"></main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const rm = (v) => "RM" + Math.round(v).toLocaleString("en-US");
+const STATUS = {publish: "Published", review_before_publishing: "In review before publishing", hold: "On hold",
+                ok: "No action needed", review: "Needs review", approve: "Approved", request_info: "Information requested", reject: "Rejected"};
+let REF = null, VIEW = null;
+const DEVICE = "DV" + String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
+const NETWORK = "N" + String(Math.floor(Math.random() * 1e5)).padStart(5, "0");
+
+async function api(path, body) {
+  const res = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+  return res.json();
+}
+function ring(score, small) {
+  const c = score >= 60 ? "var(--teal)" : score >= 30 ? "var(--amber)" : "var(--red)";
+  return `<div class="ring ${small ? "sm" : ""}" style="--p:${score};--c:${c}"><div>${score}</div></div>`;
+}
+function band(score) {
+  return score >= 60 ? {cls: "", label: "Well verified"} : score >= 30 ? {cls: "mid", label: "Partly verified"} : {cls: "low", label: "Few checks"};
+}
+function badge(score) { const b = band(score); return `<span class="badge ${b.cls}" title="Trust score ${score} of 100">${b.label} · ${score}</span>`; }
+function status(s) { return `<span class="status s-${esc(s)}">${esc(STATUS[s] || s)}</span>`; }
+function petSvg(species, seed) {
+  const hues = ["#cfe3dd", "#e7dcc8", "#d9dfe9", "#eadbd8", "#dde6cf"], bg = hues[seed % hues.length];
+  const body = species === "cat"
+    ? `<path d="M130 150 q0-45 40-45 q40 0 40 45 z" fill="#8a6f5a"/><circle cx="170" cy="92" r="26" fill="#8a6f5a"/>
+       <path d="M148 76 l6-24 l14 18 z M192 76 l-6-24 l-14 18 z" fill="#8a6f5a"/>`
+    : `<ellipse cx="170" cy="132" rx="46" ry="28" fill="#a0785a"/><circle cx="205" cy="96" r="24" fill="#a0785a"/>
+       <ellipse cx="190" cy="86" rx="8" ry="16" fill="#7d5a42"/><rect x="132" y="150" width="10" height="26" rx="4" fill="#a0785a"/>
+       <rect x="196" y="150" width="10" height="26" rx="4" fill="#a0785a"/>`;
+  return `<svg viewBox="0 0 340 200" role="img" aria-label="Illustration of a ${esc(species)}"><rect width="340" height="200" fill="${bg}"/>
+    <ellipse cx="170" cy="182" rx="90" ry="8" fill="rgba(0,0,0,.08)"/>${body}</svg>`;
+}
+function rangeBar(goal, r) {
+  const max = Math.max(goal, r.p90) * 1.25, pct = (v) => Math.min(100, (v / max) * 100);
+  return `<div class="range"><div class="band" style="left:${pct(r.p10)}%;width:${pct(r.p90) - pct(r.p10)}%"></div>
+      <div class="mark" style="left:${pct(goal)}%">Goal ${rm(goal)}</div></div>
+    <div class="range-lab"><span>Usual cost ${rm(r.p10)} to ${rm(r.p90)} (typical ${rm(r.p50)})</span><span>${r.learned ? "learned from past invoices" : "published price range"}</span></div>`;
+}
+function checksList(checks) {
+  return `<ul class="list">${checks.map((c) => `<li><span class="${c.ok ? "yes" : "no"}">${c.ok ? "✓" : "○"}</span><span>${esc(c.label)}</span></li>`).join("")}</ul>`;
+}
+function controlsList(controls, forRescuer) {
+  if (!controls.length) return `<p class="muted small">No controls triggered.</p>`;
+  const title = {hold: forRescuer ? "Needed before publishing" : "Hold", review: "Review", suggest: "Suggestion"};
+  return controls.map((c) => `<div class="ctl ${esc(c.action)}"><b>${esc(title[c.action] || c.action)}</b>${esc(c.message)}</div>`).join("");
+}
+
+/* ---------------------------------------------------------------- Rescuer */
+const PRESETS = {
+  ordinary: {pet_name: "Mochi", species: "dog", profile_health: 2, treatment: "soft_tissue_surgery", goal_rm: 1400,
+             payout_initial: "clinic", rescuer_verified: true, account_age_days: 420, vet_diagnosis: true, treatment_quote: true,
+             severity_evidence: true, identity_match: true, has_photo: true,
+             testimony_text: "Found Mochi with a deep cut on her side near the market. The clinic stitched it and she needs a second surgery."},
+  suspicious: {pet_name: "Lucky", species: "dog", profile_health: 2, treatment: "fracture_plate_screws", goal_rm: 14500,
+               payout_initial: "personal_account", rescuer_verified: false, account_age_days: 2, vet_diagnosis: true, treatment_quote: false,
+               severity_evidence: false, identity_match: true, has_photo: true, testimony_text: "Urgent!! Please help, surgery now."},
+};
+let lastSubmitted = null;
+
+function rescuerView() {
+  const tr = REF.treatments.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+  const cl = REF.clinics.map((c) => `<option value="${esc(c.clinic_id)}">${esc(c.clinic_name)}</option>`).join("");
+  $("#main").innerHTML = `
+    <h1>Start a medical campaign</h1>
+    <p class="sub">Before a campaign is published, PawTrust checks the file and the budget. Ordinary campaigns go live at once;
+      if something is missing, you see exactly what to add. The reasons behind a risk score stay with the moderators.</p>
+    <div class="grid2">
+      <form class="card stack" id="f">
+        <div class="btns"><button type="button" class="btn ghost small" data-preset="ordinary">Fill an ordinary case</button>
+          <button type="button" class="btn ghost small" data-preset="suspicious">Fill a suspicious case</button></div>
+        <div class="row3"><div><label>Pet's name</label><input name="pet_name" value="Mochi"></div>
+          <div><label>Species</label><select name="species"><option value="dog">Dog</option><option value="cat">Cat</option></select></div>
+          <div><label>Profile says</label><select name="profile_health"><option value="1">Healthy</option><option value="2" selected>Minor injury</option><option value="3">Serious injury</option></select></div></div>
+        <div class="row"><div><label>Treatment</label><select name="treatment">${tr}</select></div>
+          <div><label>Clinic</label><select name="clinic_id">${cl}</select></div></div>
+        <div><label>Goal (RM)</label><input name="goal_rm" type="number" min="1" step="1" value="1400">
+          <div class="hint" id="hint">Usual cost: loading…</div></div>
+        <div><label>Donations are paid to</label><select name="payout_initial">
+          <option value="clinic">The clinic, directly</option><option value="rescuer_verified_account">My verified account</option>
+          <option value="personal_account">My personal account</option></select></div>
+        <div><label>Case file</label><div class="checks-in">
+          <label><input type="checkbox" name="vet_diagnosis" checked> Vet diagnosis</label>
+          <label><input type="checkbox" name="treatment_quote" checked> Treatment quote</label>
+          <label><input type="checkbox" name="severity_evidence" checked> X-ray or vet notes</label>
+          <label><input type="checkbox" name="identity_match" checked> Clinic confirms the animal</label>
+          <label><input type="checkbox" name="has_photo" checked> Photo</label>
+          <label><input type="checkbox" name="rescuer_verified" checked> My identity is verified</label></div></div>
+        <div class="row"><div><label>Account age (days)</label><input name="account_age_days" type="number" min="0" value="420"></div><div></div></div>
+        <div><label>What happened</label><textarea name="testimony_text">Found Mochi with a deep cut on her side near the market. The clinic stitched it and she needs a second surgery.</textarea></div>
+        <button class="btn" id="go">Check and publish</button>
+      </form>
+      <div id="result" class="card"><p class="empty">Fill in the campaign and press <b>Check and publish</b>.</p></div>
+    </div>`;
+  const f = $("#f");
+  const upd = () => goalHint(f);
+  ["treatment", "clinic_id", "species", "goal_rm"].forEach((n) => f.elements[n].addEventListener("change", upd));
+  f.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => { fill(f, PRESETS[b.dataset.preset]); upd(); }));
+  f.addEventListener("submit", (e) => { e.preventDefault(); submitCase(f); });
+  fill(f, PRESETS.ordinary);
+  upd();
+}
+function fill(f, p) {
+  for (const [k, v] of Object.entries(p)) {
+    const el = f.elements[k]; if (!el) continue;
+    if (el.type === "checkbox") el.checked = !!v; else el.value = v;
+  }
+}
+let hintTimer = null;
+function goalHint(f) {
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(async () => {
+    const q = new URLSearchParams({treatment: f.elements.treatment.value, clinic_id: f.elements.clinic_id.value, species: f.elements.species.value});
+    try {
+      const g = await api("/goal-range?" + q);
+      const goal = Number(f.elements.goal_rm.value || 0);
+      const note = goal > 1.5 * g.p90 ? ` <b style="color:var(--red)">Your goal is well above this range: add an itemised quote.</b>`
+                 : goal > g.p90 ? ` <b>Your goal is above the usual top: explain why.</b>` : "";
+      $("#hint").innerHTML = `Usual cost at this clinic: <b>${rm(g.p10)} to ${rm(g.p90)}</b> (typical ${rm(g.p50)}).${note}`;
+    } catch (e) { $("#hint").textContent = ""; }
+  }, 200);
+}
+async function submitCase(f) {
+  const body = {};
+  for (const el of f.elements) {
+    if (!el.name) continue;
+    body[el.name] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+  }
+  body.profile_health = Number(body.profile_health);
+  $("#go").disabled = true; $("#result").innerHTML = `<p class="empty">Checking the campaign…</p>`;
+  try {
+    const r = await api("/cases", body);
+    lastSubmitted = r;
+    const head = {publish: "Your campaign is live.", review_before_publishing: "A moderator will review your campaign before it goes live, usually within a day.",
+                  hold: "Your campaign needs a few things before it can go live."}[r.status];
+    const todo = r.controls.filter((c) => c.action === "hold" || c.action === "suggest");
+    $("#result").innerHTML = `<div class="stack">
+        <div class="score">${ring(r.trust_score)}<div>${status(r.status)}<div class="small muted" style="margin-top:6px">${esc(head)}</div></div></div>
+        <div><h2>What to do</h2>${todo.length ? controlsList(todo, true) : `<p class="muted small">Nothing: the file is complete.</p>`}</div>
+        <div><h2>Your goal</h2>${rangeBar(r.goal.goal_rm, r.goal.usual_range_rm)}</div>
+        <div><h2>What donors will see as verified</h2>${checksList(r.checks)}</div>
+        <div><h2>Change the payout account</h2><p class="small muted">While a campaign is live, the payout account is frozen. A change pauses donations until a moderator verifies the new account.</p>
+          <button class="btn ghost small" id="chg">Ask to change it to my personal account</button><div id="chgres"></div></div>
+        <p class="note">Campaign ${esc(r.case_id)}. It now appears in the moderator's list of new campaigns.</p></div>`;
+    $("#chg").addEventListener("click", async () => {
+      const c = await api(`/cases/${r.case_id}/payout-change`, {new_destination: "personal_account"});
+      $("#chgres").innerHTML = `<div class="ctl review"><b>${esc(c.status.replaceAll("_", " "))}</b>${esc(c.message)}</div>`;
+    });
+  } catch (e) {
+    $("#result").innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  } finally { $("#go").disabled = false; }
+}
+
+/* ---------------------------------------------------------------- Donor */
+async function donorView() {
+  $("#main").innerHTML = `<h1>Help an animal get treated</h1>
+    <p class="sub">Every campaign here passed PawTrust's checks before it was published. The badge shows how much was verified.</p>
+    <div class="cards" id="cards"><p class="empty">Loading campaigns…</p></div>`;
+  const list = await api("/campaigns?limit=12");
+  $("#cards").innerHTML = list.map((c, i) => `
+    <div class="camp" data-id="${esc(c.case_id)}"><div class="pic">${petSvg(c.species, i)}</div>
+      <div class="body"><h3>${esc(c.pet_name)}</h3><div class="tr">${esc(c.treatment)}</div>
+        <div class="bar"><span style="width:${Math.min(100, (100 * c.raised_rm) / c.goal_rm)}%"></span></div>
+        <div class="meta"><span><b style="color:var(--ink)">${rm(c.raised_rm)}</b> of ${rm(c.goal_rm)}</span>${badge(c.trust_score)}</div></div></div>`).join("")
+    || `<p class="empty">No campaigns.</p>`;
+  document.querySelectorAll(".camp").forEach((el, i) => el.addEventListener("click", () => donorDetail(el.dataset.id, i)));
+}
+async function donorDetail(id, i) {
+  $("#main").innerHTML = `<p class="empty">Loading…</p>`;
+  const a = await api(`/cases/${id}?moment=day0`);
+  let amount = 50;
+  $("#main").innerHTML = `
+    <p class="small"><a href="#" id="back">← All campaigns</a></p>
+    <h1>Help ${esc(a.pet_name)}</h1><p class="sub">${esc(a.treatment)} · campaign ${esc(a.case_id)}</p>
+    <div class="grid-side">
+      <div class="stack"><div class="hero">${petSvg(a.species, i)}</div>
+        <div class="card"><h2>Is the goal fair?</h2>${rangeBar(a.goal.goal_rm, a.goal.usual_range_rm)}</div></div>
+      <div class="stack">
+        <div class="card"><div class="score">${ring(a.trust_score)}<div><b>${band(a.trust_score).label}: trust score ${a.trust_score} / 100</b>
+          <div class="small muted">Compared with all campaigns: higher means more was verified and fewer warning signs.</div></div></div>
+          <div style="margin-top:12px">${checksList(a.checks)}</div></div>
+        <div class="card"><div style="font-size:24px;font-weight:700">${rm(a.raised_rm)} <span class="small muted" style="font-weight:500">raised of ${rm(a.goal.goal_rm)}</span></div>
+          <div class="bar"><span style="width:${Math.min(100, (100 * a.raised_rm) / a.goal.goal_rm)}%"></span></div>
+          <div class="amounts">${[20, 50, 100, 200].map((v) => `<button data-v="${v}" class="${v === amount ? "sel" : ""}">RM${v}</button>`).join("")}</div>
+          <button class="btn" style="width:100%" id="donate">Donate</button>
+          <div class="note" style="margin-top:10px">Demo only: no card is charged. Each attempt goes through PawTrust's donation check first.</div>
+          <button class="btn ghost small" style="margin-top:10px" id="bot">Simulate a card-testing script (8 fast RM1 attempts)</button>
+          <div class="log" id="log" hidden></div></div></div></div>`;
+  $("#back").addEventListener("click", (e) => { e.preventDefault(); donorView(); });
+  document.querySelectorAll(".amounts button").forEach((b) => b.addEventListener("click", () => {
+    amount = Number(b.dataset.v); document.querySelectorAll(".amounts button").forEach((x) => x.classList.toggle("sel", x === b)); }));
+  const log = (html) => { const l = $("#log"); l.hidden = false; l.insertAdjacentHTML("afterbegin", `<div>${html}</div>`); };
+  $("#donate").addEventListener("click", async () => {
+    const r = await api("/donations/check", {case_id: id, device_id: DEVICE, network_id: NETWORK, amount_rm: amount});
+    log(r.decision === "allow" ? `<span class="yes">✓</span> RM${amount}: thank you! Paid to the destination shown above.`
+                               : `<span class="no">!</span> RM${amount}: please complete a quick verification (3-D Secure). ${esc(r.reasons.join("; "))}`);
+  });
+  $("#bot").addEventListener("click", async () => {
+    const dev = "DV" + String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
+    for (let k = 1; k <= 8; k++) {
+      const r = await api("/donations/check", {case_id: id, device_id: dev, network_id: "N" + dev.slice(-5), amount_rm: 1});
+      log(`Bot attempt ${k}: ${r.decision === "allow" ? `<span class="muted">allowed</span>` : `<span class="bad">challenged</span> (${esc(r.reasons.join("; "))})`}`);
+    }
+  });
+}
+
+/* ---------------------------------------------------------------- Moderator */
+let modMoment = "day7";
+async function moderatorView() {
+  $("#main").innerHTML = `<h1>Moderator queue</h1>
+    <p class="sub">Campaigns ranked by risk, riskiest first. Each one shows why it is here and which controls it triggered.</p>
+    <div class="grid-side"><div class="card">
+        <div class="meta" style="margin-bottom:10px"><div class="seg"><button data-m="day0">Before publishing</button><button data-m="day7">Day 7 review</button></div>
+          <span class="small">Top 25 of all campaigns</span></div>
+        <div id="qt"><p class="empty">Loading…</p></div></div>
+      <div class="card" id="detail"><p class="empty">Select a campaign.</p></div></div>`;
+  document.querySelectorAll(".seg button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.m === modMoment);
+    b.addEventListener("click", () => { modMoment = b.dataset.m; moderatorView(); });
+  });
+  const q = await api(`/queue?moment=${modMoment}&limit=25`);
+  const submitted = lastSubmitted ? `<tr class="click" data-id="${esc(lastSubmitted.case_id)}"><td>${ring(lastSubmitted.trust_score, true)}</td>
+      <td><b>${esc(lastSubmitted.case_id)}</b><div class="small muted">just submitted</div></td><td>${esc(lastSubmitted.treatment)}</td><td>${rm(lastSubmitted.goal.goal_rm)}</td><td><span class="muted small">pending</span></td></tr>` : "";
+  $("#qt").innerHTML = `<table><thead><tr><th>Trust</th><th>Campaign</th><th>Treatment</th><th>Goal</th><th>Decision</th></tr></thead><tbody>${submitted}${
+    q.map((c) => `<tr class="click" data-id="${esc(c.case_id)}"><td>${ring(c.trust_score, true)}</td><td><b>${esc(c.case_id)}</b><div class="small muted">${esc(c.pet_name)}</div></td>
+      <td>${esc(c.treatment)}</td><td>${rm(c.goal_rm)}</td><td>${c.decision ? status(c.decision) : `<span class="muted small">pending</span>`}</td></tr>`).join("")}</tbody></table>`;
+  document.querySelectorAll("tr.click").forEach((tr) => tr.addEventListener("click", () => {
+    document.querySelectorAll("tr.click").forEach((x) => x.classList.toggle("sel", x === tr)); modDetail(tr.dataset.id); }));
+}
+async function modDetail(id) {
+  $("#detail").innerHTML = `<p class="empty">Loading…</p>`;
+  const a = await api(`/cases/${id}?moment=${modMoment}`);
+  const d = a.decision && a.decision.decision;
+  $("#detail").innerHTML = `<div class="stack">
+      <div class="score">${ring(a.trust_score)}<div><b>${esc(a.case_id)}${a.pet_name ? " · " + esc(a.pet_name) : ""}</b>
+        <div class="small muted">${esc(a.treatment)}</div><div style="margin-top:6px">${status(a.status)}</div></div></div>
+      <div><h2>Why it is here</h2><ul class="list">${a.reasons_raising_risk.map((r) => `<li><span class="bad">▲</span><span>${esc(r)}</span></li>`).join("")
+        || `<li><span></span><span class="muted">No strong warning signs.</span></li>`}</ul></div>
+      ${a.reassuring.length ? `<div><h2>In its favour</h2><ul class="list">${a.reassuring.map((r) => `<li><span class="yes">▼</span><span>${esc(r)}</span></li>`).join("")}</ul></div>` : ""}
+      <div><h2>Controls</h2>${controlsList(a.controls, false)}</div>
+      <div><h2>Goal</h2>${rangeBar(a.goal.goal_rm, a.goal.usual_range_rm)}</div>
+      <div><h2>Decision</h2><input id="note" placeholder="Note for the rescuer (optional)">
+        <div class="btns" style="margin-top:8px"><button class="btn small" data-d="approve">Approve</button>
+          <button class="btn small warn" data-d="request_info">Request information</button><button class="btn small danger" data-d="reject">Reject</button></div>
+        <div id="dres" class="small" style="margin-top:8px">${d ? "Current decision: " + status(d) : ""}</div></div></div>`;
+  document.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", async () => {
+    const r = await api(`/cases/${id}/decision`, {decision: b.dataset.d, note: $("#note").value});
+    $("#dres").innerHTML = "Saved: " + status(r.decision);
+    const row = document.querySelector(`tr[data-id="${CSS.escape(id)}"] td:last-child`); if (row) row.innerHTML = status(r.decision);
+  }));
+}
+
+/* ---------------------------------------------------------------- Router */
+const VIEWS = {rescuer: rescuerView, donor: donorView, moderator: moderatorView};
+async function show(v) {
+  VIEW = VIEWS[v] ? v : "rescuer";
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.view === VIEW));
+  if (location.hash !== "#" + VIEW) history.replaceState(null, "", "#" + VIEW);
+  try {
+    if (!REF) REF = await api("/reference");
+    await VIEWS[VIEW]();
+  } catch (e) { $("#main").innerHTML = `<div class="err">Could not reach the PawTrust API: ${esc(e.message)}</div>`; }
+}
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1) || "rescuer");
+</script>
+</body>
+</html>

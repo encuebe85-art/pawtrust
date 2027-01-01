@@ -13,8 +13,12 @@ import os
 from contextlib import asynccontextmanager
 from typing import Literal
 
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from pawtrust.service import TREATMENT_NAMES, PawTrustService
@@ -34,6 +38,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="PawTrust API", version="0.6.0", lifespan=lifespan,
               description="Trust scores for animal-rescue medical fundraising. PawTrust never holds money.")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
+WEB = Path(__file__).resolve().parent / "web"
+app.mount("/app", StaticFiles(directory=WEB, html=True), name="app")
 
 
 def svc() -> PawTrustService:
@@ -77,6 +83,16 @@ class DonationAttempt(BaseModel):
 
 class PayoutChange(BaseModel):
     new_destination: Literal["clinic", "rescuer_verified_account", "personal_account"]
+
+
+class Decision(BaseModel):
+    decision: Literal["approve", "request_info", "reject"]
+    note: str = ""
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    return RedirectResponse("/app/")
 
 
 @app.get("/health")
@@ -142,5 +158,20 @@ def payout_change(case_id: str, body: PayoutChange) -> dict:
     """The payout account is frozen while a campaign is live: a change pauses donations until verified."""
     try:
         return svc().request_payout_change(case_id, body.new_destination)
+    except KeyError:
+        raise HTTPException(404, f"Unknown campaign {case_id}")
+
+
+@app.get("/campaigns")
+def campaigns(limit: int = Query(12, ge=1, le=50)) -> list[dict]:
+    """Campaigns a donor can see: the ones that passed the review before publishing."""
+    return svc().public_campaigns(limit)
+
+
+@app.post("/cases/{case_id}/decision")
+def decision(case_id: str, body: Decision) -> dict:
+    """The moderator's decision on a campaign in the queue."""
+    try:
+        return svc().decide(case_id, body.decision, body.note)
     except KeyError:
         raise HTTPException(404, f"Unknown campaign {case_id}")

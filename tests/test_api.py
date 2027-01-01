@@ -60,3 +60,22 @@ def test_goal_range_and_donation_check(client):
     d = client.post("/donations/check", json={"case_id": "K00001", "device_id": "DV999999",
                                               "network_id": "N99999", "amount_rm": 2}).json()
     assert d["decision"] == "allow"
+
+
+def test_screens_endpoints(client):
+    # The web app is served, and the root sends people to it
+    assert client.get("/app/").status_code == 200 and "PawTrust" in client.get("/app/").text
+    assert client.get("/", follow_redirects=False).status_code in (302, 307)
+    # Donor: published campaigns, each with what was verified
+    camps = client.get("/campaigns", params={"limit": 5}).json()
+    assert camps and all(c["trust_score"] >= 0 for c in camps)
+    detail = client.get(f"/cases/{camps[0]['case_id']}", params={"moment": "day0"}).json()
+    assert detail["status"] == "publish" and detail["checks"] and all({"label", "ok"} <= set(c) for c in detail["checks"])
+    # Moderator: a decision is saved and shown in the queue
+    q = client.get("/queue", params={"moment": "day7", "limit": 3}).json()
+    client.post(f"/cases/{q[0]['case_id']}/decision", json={"decision": "request_info", "note": "send the X-ray"})
+    assert client.get("/queue", params={"moment": "day7", "limit": 3}).json()[0]["decision"] == "request_info"
+    # Donor: a script hammering from one device is challenged after a few attempts
+    decisions = [client.post("/donations/check", json={"case_id": camps[0]["case_id"], "device_id": "DVBOT001",
+                                                      "network_id": "NBOT1", "amount_rm": 1}).json()["decision"] for _ in range(6)]
+    assert decisions[:3] == ["allow"] * 3 and "challenge" in decisions[3:]

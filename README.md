@@ -107,5 +107,16 @@ change request (frozen while the campaign is live). The demo world is synthetic:
 
 ```bash
 PYTHONPATH=src uvicorn pawtrust.api:app --port 8000
-# then open http://127.0.0.1:8000/docs
+# screens: http://127.0.0.1:8000/   API documentation: http://127.0.0.1:8000/docs
 ```
+
+Three screens, served by the same API:
+
+- **Rescuer**: start a campaign; see the usual cost for the treatment while typing the goal, and exactly
+  what to add if something is missing. The reasons behind the risk score stay with moderators, so the
+  screen does not teach anyone how to game it.
+- **Donor**: published campaigns with what was verified (paid to the clinic, vet diagnosis, original
+  photo, goal within the usual cost...), stated as facts, never as accusations; each donation goes through
+  the donation check, and a button simulates a card-testing script to show it being challenged.
+- **Moderator**: the queue ranked by risk, before publishing and at day 7, with the reasons, the controls
+  triggered and the goal against its usual range; approve, request information or reject.
