@@ -16,7 +16,10 @@ learned from past invoices, not a clinic price list: that is what exists in real
 """
 from __future__ import annotations
 
+import base64
 import copy
+import io
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,6 +34,7 @@ from pawtrust.models.goal import swap
 from pawtrust.models.moments import AT_DAY0, fair_model
 from pawtrust.sim.simulate import simulate
 
+PHOTO_FALLBACK = {"phash": 10.0, "embed": 0.90}   # used only when no calibrated thresholds exist
 TOP_SHARE = 0.05
 GOAL_RULE = 1.5                    # goal above 1.5 x P90 of the learned range
 PAIR_ALERT = 0.4                   # 40%+ of a pair's invoices equal exactly what was raised
@@ -134,6 +138,9 @@ class PawTrustService:
         self.decisions: dict[str, dict] = {}       # moderator decisions in this session
         self.live_attempts: list[dict] = []        # donation attempts received in this session
         self._started = pd.Timestamp.now()
+        self.photos: dict[str, dict] = {}         # photos uploaded in this session
+        self.photo_thresholds, self.photo_threshold_source = self._photo_thresholds()
+        self._embedder = None
         self.moments = {k: self._fit(days, numeric) for k, (days, numeric) in MOMENTS.items()}
         self._goal_cache = estimate_goal_range(self.tables, asof_days=0).set_index("case_id")
 
@@ -244,6 +251,57 @@ class PawTrustService:
                 "reassuring": reassuring, "controls": controls, "checks": self._checks(row, case, goal_range["p90"]),
                 "goal": {"goal_rm": float(case["goal_rm"]), "usual_range_rm": goal_range}}
 
+    # ------------------------------------------------------------ photos
+    def _photo_thresholds(self) -> tuple[dict, str]:
+        """Thresholds calibrated on real photos (at most 1% false alarms), if the photo evaluation was run."""
+        path = self.base_dir / "results" / "photos" / "metrics.json"
+        try:
+            res = json.loads(path.read_text())["results"]
+            return {"phash": float(res["phash"]["threshold"]), "embed": float(res["embed"]["threshold"])}, "calibrated on real photos"
+        except Exception:
+            return dict(PHOTO_FALLBACK), "default (photo evaluation not found)"
+
+    def _embed(self, images: list) -> np.ndarray | None:
+        """MobileNetV3 embeddings when torch is installed; otherwise the perceptual hash works alone."""
+        if self._embedder is None:
+            try:
+                from pawtrust.photos.signatures import Embedder
+                self._embedder = Embedder()
+            except Exception:
+                self._embedder = False
+        return self._embedder(images) if self._embedder else None
+
+    def check_photo(self, image_b64: str) -> dict:
+        """Is this photo (or an edited copy: crop, mirror, filter, text) already used in another campaign?"""
+        from PIL import Image, ImageOps
+        from pawtrust.photos.signatures import cosine_max, hamming_min, phash_pair
+        raw = base64.b64decode(image_b64.split(",", 1)[-1], validate=False)
+        if len(raw) > 8_000_000:
+            raise ValueError("photo larger than 8 MB")
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+        img.thumbnail((640, 640))
+        hashes = np.array(phash_pair(img), dtype=np.uint64)
+        emb = self._embed([img, ImageOps.mirror(img)])
+        match, method = None, None
+        known = [(pid, p) for pid, p in self.photos.items()]
+        if known:
+            d, i = hamming_min(hashes[None, :], np.array([p["hash"] for _, p in known], dtype=np.uint64))
+            if d[0] < self.photo_thresholds["phash"]:
+                match, method = known[int(i[0])], f"perceptual hash ({int(d[0])} of 64 bits differ)"
+            elif emb is not None and all(p["emb"] is not None for _, p in known):
+                sim, j = cosine_max(emb[None, :, :], np.vstack([p["emb"] for _, p in known]))
+                if sim[0] > self.photo_thresholds["embed"]:
+                    match, method = known[int(j[0])], f"visual embedding (similarity {sim[0]:.2f})"
+        pid = f"PHOTO{len(self.photos) + 1:04d}"
+        self.photos[pid] = {"hash": hashes[0], "emb": None if emb is None else emb[0], "case_id": None,
+                            "rescuer_id": None, "matches": match[0] if match else None}
+        out = {"photo_id": pid, "methods": ["perceptual hash"] + (["visual embedding"] if emb is not None else []),
+               "thresholds": self.photo_threshold_source, "match": None}
+        if match:
+            mp = match[1]
+            out["match"] = {"photo_id": match[0], "case_id": mp["case_id"], "rescuer_id": mp["rescuer_id"], "method": method}
+        return out
+
     # ------------------------------------------------------------ public API
     def case_ids(self) -> list[str]:
         return list(self.tables["cases"]["case_id"])
@@ -324,7 +382,7 @@ class PawTrustService:
         treatment = p["treatment"]
         if treatment not in self.treatment_ranges:
             raise KeyError(treatment)
-        rid = p.get("rescuer_id") or f"NEW{len(resc):05d}"
+        rid = p.get("rescuer_id") or f"NEWR{len(self.submitted) + 1:04d}"   # each new submission is a new account
         if rid not in set(resc["rescuer_id"]):
             created = self.now - pd.Timedelta(days=int(p.get("account_age_days", 0)))
             resc = pd.concat([resc, pd.DataFrame([{
@@ -374,6 +432,12 @@ class PawTrustService:
         m = self.moments["day0"]
         f = add_goal_features(build_features(t, asof_days=0), t, asof_days=0, case_ids=[cid])
         f_row = f[f["case_id"] == cid].reset_index(drop=True)
+        rid = t["cases"].set_index("case_id").at[cid, "rescuer_id"]
+        photo = self.photos.get(payload.get("photo_id") or "")
+        if photo is not None:
+            other = self.photos.get(photo["matches"] or "")
+            if other is not None and other["rescuer_id"] not in (None, rid):
+                f_row["photo_seen_other_rescuer"] = 1
         est = estimate_goal_range(t, asof_days=0, case_ids=[cid]).set_index("case_id").loc[cid]
         goal_range = {"p10": round(float(est["goal_p10"]), 0), "p50": round(float(est["goal_p50"]), 0),
                       "p90": round(float(est["goal_p90"]), 0), "learned": bool(est["goal_range_learned"])}
@@ -385,6 +449,8 @@ class PawTrustService:
                     "rescuer_id": case["rescuer_id"], "clinic_id": case["clinic_id"]})
         cid_public = f"SUB{len(self.submitted) + 1:04d}"
         out["case_id"] = cid_public
+        if photo is not None:
+            photo.update({"case_id": cid_public, "rescuer_id": rid})
         self.submitted[cid_public] = out
         return out
 

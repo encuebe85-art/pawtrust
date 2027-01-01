@@ -85,6 +85,10 @@ class PayoutChange(BaseModel):
     new_destination: Literal["clinic", "rescuer_verified_account", "personal_account"]
 
 
+class PhotoUpload(BaseModel):
+    image_base64: str = Field(..., description="The photo as base64 (a data: URL is fine)")
+
+
 class Decision(BaseModel):
     decision: Literal["approve", "request_info", "reject"]
     note: str = ""
@@ -175,3 +179,12 @@ def decision(case_id: str, body: Decision) -> dict:
         return svc().decide(case_id, body.decision, body.note)
     except KeyError:
         raise HTTPException(404, f"Unknown campaign {case_id}")
+
+
+@app.post("/photos/check")
+def photo_check(body: PhotoUpload) -> dict:
+    """Is this photo, or an edited copy of it, already used in another campaign? Returns a photo_id to attach to the campaign."""
+    try:
+        return svc().check_photo(body.image_base64)
+    except Exception as e:
+        raise HTTPException(422, f"Could not read the photo: {e}")

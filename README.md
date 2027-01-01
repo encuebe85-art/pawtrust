@@ -113,7 +113,9 @@ PYTHONPATH=src uvicorn pawtrust.api:app --port 8000
 Three screens, served by the same API:
 
 - **Rescuer**: start a campaign; see the usual cost for the treatment while typing the goal, and exactly
-  what to add if something is missing. The reasons behind the risk score stay with moderators, so the
+  what to add if something is missing. The photo is checked on upload against the photos of other
+  campaigns (perceptual hash, plus the MobileNetV3 embedding when torch is installed), with the thresholds
+  calibrated on real photos when `results/photos/metrics.json` exists. The reasons behind the risk score stay with moderators, so the
   screen does not teach anyone how to game it.
 - **Donor**: published campaigns with what was verified (paid to the clinic, vet diagnosis, original
   photo, goal within the usual cost...), stated as facts, never as accusations; each donation goes through

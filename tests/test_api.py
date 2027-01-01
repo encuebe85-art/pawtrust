@@ -109,3 +109,40 @@ def test_moderator_suggestion_never_rejects(client):
     assert bad["suggestion"]["decision"] == "request_info" and bad["suggestion"]["ask_for"] and not bad["minor_points_only"]
     q = client.get("/queue", params={"moment": "day7", "limit": 30}).json()
     assert all(client.get(f"/cases/{c['case_id']}").json()["suggestion"]["decision"] != "reject" for c in q)
+
+
+def _photo(seed: int, mirror: bool = False, tint: bool = False) -> str:
+    import base64
+    import io
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageEnhance, ImageOps
+    rng = np.random.default_rng(seed)
+    img = Image.new("RGB", (480, 360), tuple(int(v) for v in rng.integers(60, 200, 3)))
+    d = ImageDraw.Draw(img)
+    for _ in range(25):
+        x, y = rng.integers(0, 440, 2)
+        d.ellipse([int(x), int(y), int(x + rng.integers(20, 160)), int(y + rng.integers(20, 160))],
+                  fill=tuple(int(v) for v in rng.integers(0, 255, 3)))
+    if mirror:
+        img = ImageOps.mirror(img)
+    if tint:
+        img = ImageEnhance.Color(ImageEnhance.Brightness(img).enhance(1.15)).enhance(0.6)
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=70)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def test_reused_photo_is_caught_across_rescuers(client):
+    clinic = client.get("/reference").json()["clinics"][0]["clinic_id"]
+    first = client.post("/photos/check", json={"image_base64": _photo(1)}).json()
+    assert first["match"] is None
+    a = client.post("/cases", json={"pet_name": "Mochi", "treatment": "minor_wound_care", "clinic_id": clinic, "goal_rm": 150,
+                                    "photo_id": first["photo_id"]}).json()
+    copy = client.post("/photos/check", json={"image_base64": _photo(1, mirror=True, tint=True)}).json()
+    assert copy["match"] and copy["match"]["case_id"] == a["case_id"]
+    b = client.post("/cases", json={"pet_name": "Lucky", "treatment": "minor_wound_care", "clinic_id": clinic, "goal_rm": 150,
+                                    "photo_id": copy["photo_id"]}).json()
+    assert "photo_reused" in {c["control"] for c in b["controls"]}
+    assert not next(c for c in b["checks"] if c["label"].startswith("Photo"))["ok"]
+    other = client.post("/photos/check", json={"image_base64": _photo(2)}).json()
+    assert other["match"] is None
