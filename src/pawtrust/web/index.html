@@ -296,6 +296,8 @@ async function submitCase(f) {
     lastSubmitted = r;
     if (photoUrl) PHOTOS[r.case_id] = photoUrl;
     resetPhoto(); $("#photo").value = "";
+    $("#thumb").style.backgroundImage = "";
+    $("#photores").textContent = "Each photo is checked against the photos of other campaigns, even if it was cropped, mirrored or recoloured.";
     const head = {publish: "Your campaign is live.", review_before_publishing: "A moderator will review your campaign before it goes live, usually within a day.",
                   hold: "Your campaign needs a few things before it can go live."}[r.status];
     const todo = r.controls.filter((c) => c.action === "hold" || c.action === "suggest");
